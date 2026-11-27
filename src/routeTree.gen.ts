@@ -17,6 +17,7 @@ import { Route as AuthenticatedEscritorioRouteImport } from './routes/_authentic
 import { Route as AuthenticatedOrganizacoesRouteImport } from './routes/_authenticated/organizacoes'
 import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
 import { Route as ApiPublicAgentWorkerRouteImport } from './routes/api/public/agent-worker'
+import { Route as ApiPublicLivekitWebhookRouteImport } from './routes/api/public/livekit-webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -58,6 +59,11 @@ const ApiPublicAgentWorkerRoute = ApiPublicAgentWorkerRouteImport.update({
   path: '/api/public/agent-worker',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicLivekitWebhookRoute = ApiPublicLivekitWebhookRouteImport.update({
+  id: '/api/public/livekit-webhook',
+  path: '/api/public/livekit-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -67,6 +73,7 @@ export interface FileRoutesByFullPath {
   '/organizacoes': typeof AuthenticatedOrganizacoesRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/api/public/agent-worker': typeof ApiPublicAgentWorkerRoute
+  '/api/public/livekit-webhook': typeof ApiPublicLivekitWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -76,6 +83,7 @@ export interface FileRoutesByTo {
   '/organizacoes': typeof AuthenticatedOrganizacoesRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/api/public/agent-worker': typeof ApiPublicAgentWorkerRoute
+  '/api/public/livekit-webhook': typeof ApiPublicLivekitWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -87,6 +95,7 @@ export interface FileRoutesById {
   '/_authenticated/organizacoes': typeof AuthenticatedOrganizacoesRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/api/public/agent-worker': typeof ApiPublicAgentWorkerRoute
+  '/api/public/livekit-webhook': typeof ApiPublicLivekitWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -98,6 +107,7 @@ export interface FileRouteTypes {
     | '/organizacoes'
     | '/convite/$token'
     | '/api/public/agent-worker'
+    | '/api/public/livekit-webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -107,6 +117,7 @@ export interface FileRouteTypes {
     | '/organizacoes'
     | '/convite/$token'
     | '/api/public/agent-worker'
+    | '/api/public/livekit-webhook'
   id:
     | '__root__'
     | '/'
@@ -117,6 +128,7 @@ export interface FileRouteTypes {
     | '/_authenticated/organizacoes'
     | '/convite/$token'
     | '/api/public/agent-worker'
+    | '/api/public/livekit-webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -125,6 +137,7 @@ export interface RootRouteChildren {
   EntrarRoute: typeof EntrarRoute
   ConviteTokenRoute: typeof ConviteTokenRoute
   ApiPublicAgentWorkerRoute: typeof ApiPublicAgentWorkerRoute
+  ApiPublicLivekitWebhookRoute: typeof ApiPublicLivekitWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -185,6 +198,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAgentWorkerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/livekit-webhook': {
+      id: '/api/public/livekit-webhook'
+      path: '/api/public/livekit-webhook'
+      fullPath: '/api/public/livekit-webhook'
+      preLoaderRoute: typeof ApiPublicLivekitWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -209,6 +229,7 @@ const rootRouteChildren: RootRouteChildren = {
   EntrarRoute: EntrarRoute,
   ConviteTokenRoute: ConviteTokenRoute,
   ApiPublicAgentWorkerRoute: ApiPublicAgentWorkerRoute,
+  ApiPublicLivekitWebhookRoute: ApiPublicLivekitWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

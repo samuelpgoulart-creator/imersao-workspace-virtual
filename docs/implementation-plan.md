@@ -39,7 +39,9 @@ Entregue: rota /ensino; cursos, turmas (fuso IANA próprio, padrão America/Sao_
 Admin institucional gerencia estrutura, mas não vê materiais/entregas nem recebe token sem ser professor da turma.
 Não usado nesta etapa: Storage (materiais são texto) e canais Realtime novos (estado da aula por consulta periódica de 5–15 s).
 
-## Etapa 5B — Aula ao vivo e grupos (não iniciada)
+## Etapa 5B — Aula ao vivo e grupos ✅ (código e testes de banco; sessão real com várias pessoas pendente)
+Entregue: palco (apresentador e fala concedidos pelo professor, que só libera ou suspende a publicação no LiveKit, nunca liga dispositivos); mão levantada; chat do plenário com modo (todos/professores/desligado) e chats de grupo isolados; enquete simples (um voto, resultado após encerrar); grupos com sala de mídia própria (ws_<uuid>__lesson_<uuid>__g_<uuid>), transferência que ejeta da sala anterior e reconecta ao destino, visita do professor e encerramento; presença por webhook assinado do LiveKit, deduplicada por id de evento, com correção auditada; relatório separado de participação e aprendizagem. Roteiro em docs/pilot-etapa-5b.md.
+Configuração necessária: webhook do LiveKit apontando para /api/public/livekit-webhook.
 
 ## Etapa 6 — Preparação para clientes externos, operação e cobrança
 

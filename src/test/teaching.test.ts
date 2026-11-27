@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { formatInTimeZone, utcToZonedLocal, zonedLocalToUtc } from "@/lib/time";
-import { lessonGrantsForClassRole, lessonRoomName } from "@/modules/media/call-policy";
+import { lessonGrants, lessonRoomName, parseLessonRoom } from "@/modules/media/call-policy";
 import { isBlocked } from "@/modules/spaces/navigation";
 import { teachingV1 } from "@/modules/spaces/teaching-v1";
 import { canTransition, entryOutcome } from "@/modules/teaching/lesson-state";
@@ -57,9 +57,19 @@ describe("lesson media", () => {
     expect(lessonRoomName(WS, L)).toBe(`ws_${WS}__lesson_${L}`);
     expect(() => lessonRoomName(WS, "main_hall")).toThrow();
   });
-  it("only teachers may share screen", () => {
-    expect(lessonGrantsForClassRole("student").canPublishSources).not.toContain("screen_share");
-    expect(lessonGrantsForClassRole("teacher").canPublishSources).toContain("screen_share");
+  it("publish rights follow server access: audience, speaker, presenter", () => {
+    expect(lessonGrants({ canPublish: false, canScreen: false })).toMatchObject({ canPublish: false, canPublishSources: [] });
+    expect(lessonGrants({ canPublish: true, canScreen: false }).canPublishSources).toEqual(["microphone", "camera"]);
+    expect(lessonGrants({ canPublish: true, canScreen: true }).canPublishSources).toContain("screen_share");
+  });
+  it("group rooms are distinct and parse back", () => {
+    const G = "33333333-3333-4333-8333-333333333333";
+    const H = "44444444-4444-4444-8444-444444444444";
+    expect(lessonRoomName(WS, L, G)).not.toBe(lessonRoomName(WS, L, H));
+    expect(lessonRoomName(WS, L, G)).not.toBe(lessonRoomName(WS, L));
+    expect(parseLessonRoom(lessonRoomName(WS, L, G))).toEqual({ workspaceId: WS, lessonId: L, groupId: G });
+    expect(parseLessonRoom(lessonRoomName(WS, L))).toEqual({ workspaceId: WS, lessonId: L, groupId: null });
+    expect(parseLessonRoom(`ws_${WS}__meeting`)).toBeNull();
   });
 });
 
@@ -67,5 +77,17 @@ describe("teaching-v1 layout", () => {
   it("spawns and stations-adjacent spawns are free", () => {
     for (const r of teachingV1.rooms) expect(isBlocked(teachingV1, r.spawn)).toBe(false);
     for (const p of teachingV1.entryPoints) expect(isBlocked(teachingV1, p)).toBe(false);
+  });
+});
+
+import { participationMinutes } from "@/modules/teaching/live-policy";
+describe("participation minutes", () => {
+  it("merges overlapping plenary/group intervals and skips superseded", () => {
+    const iv = [
+      { joined_at: "2026-12-01T22:00:00Z", left_at: "2026-12-01T22:30:00Z", superseded_by: null },
+      { joined_at: "2026-12-01T22:20:00Z", left_at: "2026-12-01T22:40:00Z", superseded_by: null },
+      { joined_at: "2026-12-01T23:00:00Z", left_at: "2026-12-01T23:50:00Z", superseded_by: "x" },
+    ];
+    expect(participationMinutes(iv)).toBe(40);
   });
 });

@@ -1,7 +1,7 @@
 import { AccessToken, RoomServiceClient, TrackSource } from "livekit-server-sdk";
 
 import type { OrganizationRole } from "@/domain/types";
-import { CALL_TOKEN_TTL_SECONDS, callGrantsForRole, callRoomKeys, lessonGrantsForClassRole, lessonRoomName, liveKitRoomName, type CallGrants, type ClassRole, type PublishSource } from "@/modules/media/call-policy";
+import { CALL_TOKEN_TTL_SECONDS, callGrantsForRole, callRoomKeys, lessonGrants, lessonRoomName, liveKitRoomName, type CallGrants, type PublishSource } from "@/modules/media/call-policy";
 
 export interface LiveKitConfig {
   url: string;
@@ -28,14 +28,8 @@ export async function mintCallToken(cfg: LiveKitConfig, p: { workspaceId: string
   return mintToken(cfg, { room: liveKitRoomName(p.workspaceId, p.roomKey), grants: callGrantsForRole(p.role), userId: p.userId, name: p.name, metadata: { role: p.role } });
 }
 
-export async function mintLessonToken(cfg: LiveKitConfig, p: { workspaceId: string; lessonId: string; userId: string; name: string; classRole: ClassRole }) {
-  return mintToken(cfg, {
-    room: lessonRoomName(p.workspaceId, p.lessonId),
-    grants: lessonGrantsForClassRole(p.classRole),
-    userId: p.userId,
-    name: p.name,
-    metadata: { classRole: p.classRole },
-  });
+export async function mintLessonToken(cfg: LiveKitConfig, p: { room: string; userId: string; name: string; classRole: string; canPublish: boolean; canScreen: boolean }) {
+  return mintToken(cfg, { room: p.room, grants: lessonGrants(p), userId: p.userId, name: p.name, metadata: { classRole: p.classRole } });
 }
 
 async function mintToken(cfg: LiveKitConfig, p: { room: string; grants: CallGrants; userId: string; name: string; metadata: Record<string, string> }) {
@@ -85,17 +79,41 @@ function roomService(cfg: LiveKitConfig) {
   return new RoomServiceClient(host, cfg.apiKey, cfg.apiSecret);
 }
 
-/** Ends a lesson's media room: every participant is disconnected (lesson ended). */
-export async function closeLessonRoom(cfg: LiveKitConfig, workspaceId: string, lessonId: string) {
+/** Deletes provider rooms (lesson ended / groups closed): all participants are disconnected. */
+export async function closeRooms(cfg: LiveKitConfig, rooms: string[]) {
+  const svc = roomService(cfg);
+  await Promise.all(rooms.map((r) => svc.deleteRoom(r).catch(() => undefined)));
+}
+
+/** Removes one user from the given rooms (unenrolment, group transfer). */
+export async function ejectFromRooms(cfg: LiveKitConfig, rooms: string[], userId: string) {
+  const svc = roomService(cfg);
+  await Promise.all(rooms.map((r) => svc.removeParticipant(r, userId).catch(() => undefined)));
+}
+
+/**
+ * Applies new publish permission to a connected participant. Revoking makes the provider
+ * unpublish their tracks (suspension); granting only allows — it never enables devices.
+ */
+export async function updatePublishPermission(cfg: LiveKitConfig, room: string, userId: string, g: { canPublish: boolean; canScreen: boolean }) {
+  const grants = lessonGrants(g);
   try {
-    await roomService(cfg).deleteRoom(lessonRoomName(workspaceId, lessonId));
+    await roomService(cfg).updateParticipant(room, userId, {
+      permission: {
+        canPublish: grants.canPublish,
+        canSubscribe: true,
+        canPublishData: false,
+        canPublishSources: grants.canPublishSources.map((s) => sourceMap[s]),
+        hidden: false,
+        canUpdateMetadata: false,
+      },
+    });
   } catch {
-    // room never created: nothing to close
+    // not connected right now: the next token carries the new permission
   }
 }
 
-/** Removes one user from the given lesson rooms (unenrolment). */
-export async function ejectFromLessons(cfg: LiveKitConfig, workspaceId: string, lessonIds: string[], userId: string) {
-  const svc = roomService(cfg);
-  await Promise.all(lessonIds.map((id) => svc.removeParticipant(lessonRoomName(workspaceId, id), userId).catch(() => undefined)));
+export async function verifyLiveKitWebhook(cfg: LiveKitConfig, body: string, auth: string | null) {
+  const { WebhookReceiver } = await import("livekit-server-sdk");
+  return new WebhookReceiver(cfg.apiKey, cfg.apiSecret).receive(body, auth ?? undefined);
 }

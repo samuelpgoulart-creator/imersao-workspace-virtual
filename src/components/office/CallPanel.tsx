@@ -27,6 +27,8 @@ const reasonText: Record<string, string> = {
   lesson_not_open: "A aula não está aberta.",
   lesson_not_live: "A aula ainda não começou ao vivo. Aguarde o professor.",
   not_admitted: "Aguarde a admissão pelo professor na sala de espera.",
+  wrong_room: "Você foi movido para outra sala. Reconectando ao destino…",
+  no_group: "Este grupo foi encerrado.",
 };
 
 function TrackView({ track, muted }: { track: Track; muted?: boolean }) {
@@ -75,6 +77,10 @@ export interface LessonCall {
   lessonId: string;
   title: string;
   canShare: boolean;
+  /** null = plenary; otherwise the group room (authorized on the server). */
+  groupId?: string | null;
+  /** Connect immediately (mic/camera off) — used after a group transfer. */
+  autoJoin?: boolean;
 }
 
 export function CallPanel({ workspaceId, role, defaultRoomKey, lesson }: { workspaceId: string; role: OrganizationRole; defaultRoomKey: string; lesson?: LessonCall }) {
@@ -82,7 +88,7 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson }: { works
   const officeTokenFn = useServerFn(requestCallToken);
   const lessonTokenFn = useServerFn(requestLessonCallToken);
   const tokenFn = (a: { data: { workspaceId: string; roomKey: string } }) =>
-    lesson ? lessonTokenFn({ data: { lessonId: lesson.lessonId } }) : officeTokenFn(a);
+    lesson ? lessonTokenFn({ data: { lessonId: lesson.lessonId, groupId: lesson.groupId ?? null } }) : officeTokenFn(a);
   const setup = useQuery({ queryKey: ["call-setup"], queryFn: () => statusFn(), staleTime: 60_000 });
 
   const [roomKey, setRoomKey] = useState(defaultRoomKey);
@@ -128,6 +134,15 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson }: { works
     void roomRef.current?.disconnect(true);
     previewRef.current?.stop();
   }, []);
+
+  // After a transfer the parent remounts this panel with the new destination: connect with devices off.
+  const autoJoined = useRef(false);
+  useEffect(() => {
+    if (!lesson?.autoJoin || autoJoined.current || supported !== true || setup.data?.configured !== true) return;
+    autoJoined.current = true;
+    void join();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [supported, setup.data?.configured]);
 
   const loadDevices = async () => {
     const lk = await import("livekit-client");

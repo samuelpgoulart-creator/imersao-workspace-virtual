@@ -11,6 +11,7 @@ import { getActiveWorkspaceId, membersQuery, setActiveWorkspaceId, workspaceCont
 import { canTransition, lessonStatusLabel, lessonTransitions, transitionActionLabel, type LessonStatus } from "@/modules/teaching/lesson-state";
 
 import { CallPanel } from "../office/CallPanel";
+import { LessonMetrics, LiveLesson } from "./LiveLesson";
 import { TeachingCampus } from "./TeachingCampus";
 
 const btn = "inline-flex items-center justify-center rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-secondary disabled:opacity-50";
@@ -23,6 +24,7 @@ interface ClassRow { id: string; name: string; time_zone: string; course_id: str
 interface LessonRow {
   id: string; class_id: string; title: string; description: string; starts_at: string | null; ends_at: string | null;
   status: LessonStatus; admission_mode: "waiting_room" | "direct"; late_join: boolean; live_at: string | null; ended_at: string | null;
+  chat_mode: "all" | "teachers" | "off"; groups_active: boolean;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -291,7 +293,7 @@ function ClassView(p: {
   const lessons = useQuery({
     queryKey: ["lessons", p.cls.id],
     queryFn: async () => {
-      const { data, error } = await supabase.from("lessons").select("id, class_id, title, description, starts_at, ends_at, status, admission_mode, late_join, live_at, ended_at").eq("class_id", p.cls.id).order("starts_at", { ascending: true, nullsFirst: false });
+      const { data, error } = await supabase.from("lessons").select("id, class_id, title, description, starts_at, ends_at, status, admission_mode, late_join, live_at, ended_at, chat_mode, groups_active").eq("class_id", p.cls.id).order("starts_at", { ascending: true, nullsFirst: false });
       if (error) throw error;
       return (data ?? []) as LessonRow[];
     },
@@ -407,8 +409,15 @@ function LessonView({ lesson, role, tz, classId, members, ctx, userId }: { lesso
       {role && <Materials lessonId={lesson.id} isTeacher={isTeacher} />}
       {role && <Activities lesson={lesson} isTeacher={isTeacher} nameOf={nameOf} userId={userId} />}
       {isTeacher && (lesson.status === "open" || lesson.status === "live") && <WaitingRoom lesson={lesson} classId={classId} nameOf={nameOf} />}
-      {role === "student" && <StudentEntry lesson={lesson} userId={userId} ctx={ctx} />}
-      {isTeacher && (lesson.status === "open" || lesson.status === "live") && (
+      {role === "student" && <StudentEntry lesson={lesson} userId={userId} ctx={ctx} nameOf={nameOf} tz={tz} classId={classId} />}
+      {isTeacher && lesson.status === "live" && <LiveLesson lesson={lesson} isTeacher userId={userId} ctx={ctx} nameOf={nameOf} tz={tz} classId={classId} />}
+      {isTeacher && (lesson.status === "live" || lesson.status === "ended") && (
+        <details>
+          <summary className="cursor-pointer font-semibold">Relatório da aula (participação e aprendizagem)</summary>
+          <div className="mt-2"><LessonMetrics lessonId={lesson.id} classId={classId} nameOf={nameOf} tz={tz} /></div>
+        </details>
+      )}
+      {isTeacher && lesson.status === "open" && (
         <div>
           <h4 className="font-semibold">Chamada da aula</h4>
           <CallPanel workspaceId={ctx.workspaceId} role={ctx.role} defaultRoomKey="main_hall" lesson={{ lessonId: lesson.id, title: lesson.title, canShare: true }} />
@@ -672,7 +681,7 @@ function WaitingRoom({ lesson, classId, nameOf }: { lesson: LessonRow; classId: 
   );
 }
 
-function StudentEntry({ lesson, userId, ctx }: { lesson: LessonRow; userId: string; ctx: WorkspaceContext }) {
+function StudentEntry({ lesson, userId, ctx, nameOf, tz, classId }: { lesson: LessonRow; userId: string; ctx: WorkspaceContext; nameOf: (id: string) => string; tz: string; classId: string }) {
   const [msg, setMsg] = useState<string | null>(null);
   const qc = useQueryClient();
   const open = lesson.status === "open" || lesson.status === "live";
@@ -700,9 +709,7 @@ function StudentEntry({ lesson, userId, ctx }: { lesson: LessonRow; userId: stri
       {status === "admitted" ? (
         <>
           <p role="status">Você foi admitido. {lesson.status === "live" ? "A aula está ao vivo." : "Aguarde o professor iniciar ao vivo."}</p>
-          {lesson.status === "live" && (
-            <CallPanel workspaceId={ctx.workspaceId} role={ctx.role} defaultRoomKey="main_hall" lesson={{ lessonId: lesson.id, title: lesson.title, canShare: false }} />
-          )}
+          {lesson.status === "live" && <LiveLesson lesson={lesson} isTeacher={false} userId={userId} ctx={ctx} nameOf={nameOf} tz={tz} classId={classId} />}
         </>
       ) : status === "waiting" ? (
         <p role="status">Você está na sala de espera. O professor vai admitir sua entrada.</p>

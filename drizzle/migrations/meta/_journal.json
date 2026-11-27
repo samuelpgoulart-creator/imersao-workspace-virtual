@@ -29,6 +29,13 @@
       "when": 1795788436480,
       "tag": "0003_teaching_classes_lessons",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795789811523,
+      "tag": "0004_teaching_live_groups",
+      "breakpoints": true
     }
   ]
 }
