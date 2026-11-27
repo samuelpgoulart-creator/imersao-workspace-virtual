@@ -29,7 +29,7 @@ Limitações: um socket Realtime já conectado pode continuar recebendo presenç
 Lovable Cloud; tabelas base (profiles, workspaces, memberships, invitations, spaces, rooms, room_access_rules, workstations) e comunicação mínima; RLS com testes cruzados; Presence + Broadcast privados.
 
 ## Etapa 3 — Chamadas por sala e piloto interno
-LiveKit com tokens do backend e permissão por sala. Requer conta e chaves LiveKit.
+LiveKit com tokens do backend e permissão por sala. Implementado: token temporário (10 min), salas do layout, tela só para não-convidados, ejeção ao remover membro, prévia/dispositivos, reconexão. Roteiro do piloto em docs/pilot-etapa-3.md.
 
 ## Etapa 4 — Projetos, tarefas e primeiro agente funcional
 Agente via backend, revisão humana, consumo mensurável, fila durável se necessário.

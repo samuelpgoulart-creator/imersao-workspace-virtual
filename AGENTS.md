@@ -44,3 +44,6 @@ use the editor.
 - Privileged org changes (create org, invites, roles, removal, chat send) go only through SECURITY DEFINER/INVOKER RPCs that read auth.uid(); tables grant authenticated only SELECT (+ narrow column grants). Why: client never sets workspace_id/role/author.
 - Realtime topics are private `ws:<workspace_id>:office`, authorized by can_access_realtime_topic(); positions are visual-only and validated in src/modules/presence/position.ts. Why: position never grants access.
 - Active workspace id in localStorage is only a hint; get_workspace_context validates it. Why: never trust client workspace_id.
+- Calls: LiveKit room names are derived server-side as ws_<uuid>__<layoutRoomKey> (src/modules/media/call-policy.ts); tokens only via requestCallToken after get_workspace_context. Why: no client-chosen rooms, media isolated per org/room.
+- Member removal goes through removeMemberAndEject (src/lib/calls.functions.ts), which runs remove_member as the caller then ejects from LiveKit. Why: revocation must not wait for token expiry.
+- livekit-client is only dynamic-imported in browser handlers. Why: SSR safety.
