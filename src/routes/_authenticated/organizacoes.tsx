@@ -1,3 +1,5 @@
+import { useServerFn } from "@tanstack/react-start";
+import { removeMemberAndEject } from "@/lib/calls.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
@@ -159,10 +161,10 @@ function WorkspaceAdmin({ workspaceId, name, role, userId, onEnter }: { workspac
     onSuccess: () => { setMsg("Papel atualizado."); refresh(); },
     onError: (e) => setMsg(friendlyError(e)),
   });
+  const removeAndEject = useServerFn(removeMemberAndEject);
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.rpc("remove_member", { _membership_id: id });
-      if (error) throw error;
+      await removeAndEject({ data: { membershipId: id } });
     },
     onSuccess: () => { setMsg("Acesso removido."); refresh(); },
     onError: (e) => setMsg(friendlyError(e)),

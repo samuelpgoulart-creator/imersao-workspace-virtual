@@ -19,6 +19,7 @@ import { officeV1, roomDescriptions } from "@/modules/spaces/office-v1";
 
 import { appearancePresets, defaultAppearanceKey } from "./appearances";
 import { MOVE_KEYS, avatarState } from "./avatar-state";
+import { CallPanel } from "./CallPanel";
 import { OfficeChat } from "./OfficeChat";
 import { remoteLabelEls, remotes } from "./remote-state";
 import { stationDetails } from "./station-content";
@@ -405,6 +406,7 @@ function OfficeShell({ ctx, userId }: { ctx: WorkspaceContext; userId: string })
         <DirectMode
           chat={<OfficeChat channelId={ctx.officeChannelId} userId={userId} members={members.data} timeZone={ctx.timeZone} />}
           role={ctx.role}
+          calls={<CallPanel workspaceId={ctx.workspaceId} role={ctx.role} defaultRoomKey="meeting" />}
           onOpenStation={(key, opener) => {
           openerRef.current = opener;
           setOfficeState({ openStation: key });
@@ -625,11 +627,13 @@ function DirectMode({
   onOpenStation,
   onCloseStation,
   chat,
+  calls,
   role,
 }: {
   onOpenStation: (key: string, opener: HTMLElement) => void;
   onCloseStation: () => void;
   chat: ReactNode;
+  calls: ReactNode;
   role: WorkspaceContext["role"];
 }) {
   const currentRoom = useOffice((s) => s.currentRoom);
@@ -644,6 +648,11 @@ function DirectMode({
       <h2 className="text-lg">Modo direto</h2>
       <p className="mt-1 text-sm text-muted-foreground">Todas as ações do mapa, sem precisar andar. Seu papel: {roleLabel[role]}.</p>
       <PeopleList />
+      <section aria-labelledby="call-h" className="mt-5">
+        <h3 id="call-h" className="text-base">Chamada da sala</h3>
+        <p className="mb-2 text-xs text-muted-foreground">Chamada explícita por sala, sem áudio por proximidade. Sem gravação ou transcrição.</p>
+        {calls}
+      </section>
       {chat}
 
       <h3 className="mt-5 text-base">Áreas</h3>
