@@ -22,7 +22,10 @@ Entregue: template `office-v1` em src/modules/spaces/office-v1.ts; regras puras 
 Medição: Chromium headless com renderização por CPU (SwiftShader, 16 núcleos), qualidade Alta: ~5 quadros/s. Não representa GPU real; medir no dispositivo de referência pela opção "Mostrar desempenho".
 Limitações: sem controles de toque para andar (no celular, usar o modo direto); clique para caminhar não implementado; "Ir" do modo direto posiciona o avatar na área (acesso direto, não caminhada).
 
-## Etapa 2 — Autenticação, isolamento entre organizações, presença e chat
+## Etapa 2 — Autenticação, isolamento entre organizações, presença e chat ✅ (código e testes de banco; teste com duas sessões reais pendente)
+Entregue: login (e-mail/senha com confirmação, Google, Lovable); /organizacoes (criar, selecionar, papéis, convites com validade, remover acesso, sair de todos os dispositivos); /convite/$token; escritório exige login e organização ativa revalidada no backend a cada minuto; presença e posições no tópico privado ws:<id>:office; chat persistente paginado com envio idempotente.
+Banco: profiles, workspaces, memberships, invitations (só hash do token), chat_channels, messages (FK composta canal+workspace). Mudanças privilegiadas só por funções no servidor. Testes negativos em tests/sql/README.md.
+Limitações: um socket Realtime já conectado pode continuar recebendo presença/posições até reconectar após a remoção (o chat é filtrado por RLS a cada evento e o app revalida o acesso a cada 60 s); tokens de acesso já emitidos valem até expirar (cerca de 1 h) mesmo após "sair de todos os dispositivos"; identidade em presença/posição é declarada por membros autenticados da mesma organização, não assinada pelo servidor.
 Lovable Cloud; tabelas base (profiles, workspaces, memberships, invitations, spaces, rooms, room_access_rules, workstations) e comunicação mínima; RLS com testes cruzados; Presence + Broadcast privados.
 
 ## Etapa 3 — Chamadas por sala e piloto interno

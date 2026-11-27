@@ -1,14 +1,29 @@
-import { Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useRouteContext } from "@tanstack/react-router";
 import { Component, Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { agentConnectionLabel, presenceStatusLabel } from "@/domain/labels";
 import type { PresenceStatus } from "@/domain/types";
+import { supabase } from "@/integrations/supabase/client";
+import { friendlyError } from "@/lib/errors";
+import {
+  getActiveWorkspaceId,
+  membersQuery,
+  roleLabel,
+  setActiveWorkspaceId,
+  workspaceContextQuery,
+  type WorkspaceContext,
+} from "@/modules/organizations/workspaces";
+import { isBlocked } from "@/modules/spaces/navigation";
 import { officeV1, roomDescriptions } from "@/modules/spaces/office-v1";
 
 import { appearancePresets, defaultAppearanceKey } from "./appearances";
 import { MOVE_KEYS, avatarState } from "./avatar-state";
+import { OfficeChat } from "./OfficeChat";
+import { remoteLabelEls, remotes } from "./remote-state";
 import { stationDetails } from "./station-content";
-import { ZOOM_DEFAULT, clampZoom, getOfficeState, hydrateOfficeState, setOfficeState, useOffice, type Quality } from "./store";
+import { useOfficeRealtime } from "./use-office-realtime";
+import { ZOOM_DEFAULT, clampZoom, getOfficeState, hydrateOfficeState, setOfficeState, useOffice, type ConnectionState, type Quality } from "./store";
 
 const OfficeScene = lazy(() => import("./OfficeScene"));
 
@@ -60,24 +75,64 @@ class SceneBoundary extends Component<{ onError: () => void; children: ReactNode
   }
 }
 
+const connectionLabel: Record<ConnectionState, string> = {
+  connecting: "Conectando…",
+  online: "Conectado",
+  reconnecting: "Reconectando…",
+  offline: "Sem conexão",
+};
+
 export function OfficeApp() {
+  const { userId } = useRouteContext({ from: "/_authenticated" });
   const hydrated = useOffice((s) => s.hydrated);
   const profile = useOffice((s) => s.profile);
+  const [activeId] = useState(() => getActiveWorkspaceId());
   useEffect(() => {
     hydrateOfficeState();
   }, []);
 
-  if (!hydrated) {
+  // Membership is re-validated by the backend on load and every minute (removal ends access).
+  const ctx = useQuery({ ...workspaceContextQuery(activeId ?? "none"), enabled: Boolean(activeId), refetchInterval: 60_000 });
+  const profileQ = useQuery({
+    queryKey: ["profile", userId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("profiles").select("display_name, appearance_key").eq("id", userId).single();
+      if (error) throw error;
+      return data;
+    },
+  });
+  useEffect(() => {
+    if (!profileQ.data) return;
+    const preset = appearancePresets.find((p) => p.key === profileQ.data.appearance_key) ?? appearancePresets[0]!;
+    setOfficeState({ profile: { displayName: profileQ.data.display_name, appearanceKey: preset.key, appearance: preset.appearance } });
+  }, [profileQ.data]);
+
+  if (!activeId || ctx.isError) {
+    if (ctx.isError) setActiveWorkspaceId(null);
+    return (
+      <main className="mx-auto max-w-md px-6 py-16">
+        <h1 className="text-2xl">{ctx.isError ? "Sem acesso a esta organização" : "Escolha uma organização"}</h1>
+        <p className="mt-3 text-muted-foreground">
+          {ctx.isError ? "Seu acesso foi removido ou a organização não existe mais." : "Para entrar no escritório, selecione a organização."}
+        </p>
+        <Link to="/organizacoes" className="mt-6 inline-flex rounded-md bg-primary px-4 py-2 font-semibold text-primary-foreground">
+          Ir para organizações
+        </Link>
+      </main>
+    );
+  }
+  if (!hydrated || !ctx.data || !profile) {
     return (
       <p role="status" className="p-6 text-muted-foreground">
-        Carregando…
+        {profileQ.isError ? friendlyError(profileQ.error) : "Carregando…"}
       </p>
     );
   }
-  return profile ? <OfficeShell /> : <EntryForm />;
+  return <OfficeShell ctx={ctx.data} userId={userId} />;
 }
 
-function Header({ children }: { children?: ReactNode }) {
+function Header({ children, ctx }: { children?: ReactNode; ctx?: WorkspaceContext }) {
+  const connection = useOffice((s) => s.connection);
   return (
     <header className="border-b border-border">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
@@ -85,24 +140,30 @@ function Header({ children }: { children?: ReactNode }) {
           <Link to="/" className="font-heading font-semibold">
             Imersão Workspace
           </Link>
-          <span className="text-muted-foreground"> · Escritório</span>
+          <span className="text-muted-foreground"> · {ctx ? ctx.name : "Escritório"}</span>
         </p>
         <div className="flex shrink-0 items-center gap-2">
           {children}
-          <span className="rounded-md border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">Modo local</span>
+          {ctx && (
+            <span role="status" className="rounded-md border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">
+              {connectionLabel[connection]}
+            </span>
+          )}
         </div>
       </div>
     </header>
   );
 }
 
-function EntryForm() {
+function EntryForm({ userId }: { userId: string }) {
+  const qc = useQueryClient();
   const current = useOffice((s) => s.profile);
+  const [saving, setSaving] = useState(false);
   const [name, setName] = useState(current?.displayName ?? "");
   const [appearanceKey, setAppearanceKey] = useState(current?.appearanceKey ?? defaultAppearanceKey);
   const [error, setError] = useState<string | null>(null);
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     const displayName = name.trim();
     if (displayName.length < 1 || displayName.length > 40) {
@@ -110,10 +171,15 @@ function EntryForm() {
       return;
     }
     const preset = appearancePresets.find((p) => p.key === appearanceKey) ?? appearancePresets[0]!;
-    if (!current) {
-      const entry = officeV1.entryPoints[0] ?? { x: 0, z: 0 };
-      avatarState.position = { ...entry };
+    setSaving(true);
+    const { error: err } = await supabase.from("profiles").update({ display_name: displayName, appearance_key: preset.key }).eq("id", userId);
+    setSaving(false);
+    if (err) {
+      setError(friendlyError(err));
+      return;
     }
+    void qc.invalidateQueries({ queryKey: ["members"] });
+    void qc.invalidateQueries({ queryKey: ["profile", userId] });
     setOfficeState({
       profile: { displayName, appearanceKey: preset.key, appearance: preset.appearance },
       recenterTick: getOfficeState().recenterTick + 1,
@@ -126,7 +192,7 @@ function EntryForm() {
       <main className="mx-auto w-full max-w-xl flex-1 px-6 py-12">
         <h1 className="text-3xl">{current ? "Editar avatar" : "Entrar no escritório"}</h1>
         <p className="mt-2 text-muted-foreground">
-          Modo local: seu nome e aparência ficam salvos só neste navegador. Não há outras pessoas conectadas.
+          Seu nome e aparência ficam salvos na sua conta e aparecem para as pessoas da sua organização.
         </p>
         <form onSubmit={submit} className="mt-8 space-y-6" noValidate>
           <div>
@@ -166,7 +232,7 @@ function EntryForm() {
             </div>
           </fieldset>
           <div className="flex gap-3">
-            <button type="submit" className={btnPrimary}>
+            <button type="submit" className={btnPrimary} disabled={saving}>
               {current ? "Salvar" : "Entrar no escritório"}
             </button>
             {current && (
@@ -181,7 +247,22 @@ function EntryForm() {
   );
 }
 
-function OfficeShell() {
+function OfficeShell({ ctx, userId }: { ctx: WorkspaceContext; userId: string }) {
+  const qc = useQueryClient();
+  const members = useQuery(membersQuery(ctx.workspaceId));
+  const lastUnknownRefetch = useRef(0);
+  useOfficeRealtime({
+    workspaceId: ctx.workspaceId,
+    userId,
+    members: members.data,
+    onUnknownMember: () => {
+      const now = Date.now();
+      if (now - lastUnknownRefetch.current < 10_000) return;
+      lastUnknownRefetch.current = now;
+      void qc.invalidateQueries({ queryKey: ["members", ctx.workspaceId] });
+    },
+    onReconnect: () => void qc.invalidateQueries({ queryKey: ["workspace-context", ctx.workspaceId] }),
+  });
   const [editing, setEditing] = useState(false);
   const [webgl, setWebgl] = useState<boolean | null>(null);
   const [sceneEnabled, setSceneEnabled] = useState(true);
@@ -263,14 +344,17 @@ function OfficeShell() {
   }
 
   if (editing) {
-    return <EditAvatar onDone={() => setEditing(false)} />;
+    return <EditAvatar userId={userId} onDone={() => setEditing(false)} />;
   }
 
   const showScene = webgl === true && sceneEnabled && !sceneError;
 
   return (
     <div className="flex h-dvh flex-col">
-      <Header>
+      <Header ctx={ctx}>
+        <Link to="/organizacoes" className={`${btn} hidden sm:inline-flex`}>
+          Organizações
+        </Link>
         <button type="button" className={`${btn} hidden sm:inline-flex`} onClick={() => setEditing(true)}>
           Editar avatar
         </button>
@@ -313,11 +397,15 @@ function OfficeShell() {
                 </p>
               )}
               <AvatarLabel />
+              <RemoteLabels />
               <HudOverlay />
             </div>
           )}
         </section>
-        <DirectMode onOpenStation={(key, opener) => {
+        <DirectMode
+          chat={<OfficeChat channelId={ctx.officeChannelId} userId={userId} members={members.data} timeZone={ctx.timeZone} />}
+          role={ctx.role}
+          onOpenStation={(key, opener) => {
           openerRef.current = opener;
           setOfficeState({ openStation: key });
         }} onCloseStation={closeStation} />
@@ -350,6 +438,30 @@ function AvatarLabel() {
     >
       {profile?.displayName} · {presenceStatusLabel[status]}
     </div>
+  );
+}
+
+function RemoteLabels() {
+  const online = useOffice((s) => s.online);
+  return (
+    <>
+      {online
+        .filter((p) => !p.isSelf)
+        .map((p) => (
+          <div
+            key={p.userId}
+            ref={(el) => {
+              if (el) remoteLabelEls.set(p.userId, el);
+              else remoteLabelEls.delete(p.userId);
+            }}
+            aria-hidden="true"
+            style={{ display: "none" }}
+            className="pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded-md bg-background/90 px-2 py-1 text-xs font-medium text-foreground"
+          >
+            {p.displayName} · {presenceStatusLabel[p.status]}
+          </div>
+        ))}
+    </>
   );
 }
 
@@ -447,7 +559,79 @@ function Toolbar({
   );
 }
 
-function DirectMode({ onOpenStation, onCloseStation }: { onOpenStation: (key: string, opener: HTMLElement) => void; onCloseStation: () => void }) {
+function locatePerson(userId: string) {
+  const r = remotes.get(userId);
+  if (!r?.hasPosition) return false;
+  const offsets = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+    [1, 1],
+    [-1, -1],
+  ] as const;
+  for (const [dx, dz] of offsets) {
+    const p = { x: r.tx + dx, z: r.tz + dz };
+    if (!isBlocked(officeV1, p)) {
+      avatarState.position = p;
+      setOfficeState({ recenterTick: getOfficeState().recenterTick + 1 });
+      return true;
+    }
+  }
+  return false;
+}
+
+function PeopleList() {
+  const online = useOffice((s) => s.online);
+  const connection = useOffice((s) => s.connection);
+  const [note, setNote] = useState<string | null>(null);
+  return (
+    <section aria-labelledby="people-h" className="mt-5">
+      <h3 id="people-h" className="text-base">Pessoas online</h3>
+      {connection !== "online" && <p className="mt-1 text-xs text-muted-foreground">{connectionLabel[connection]} — a lista pode estar desatualizada.</p>}
+      {note && <p role="status" className="mt-1 text-xs">{note}</p>}
+      <ul className="mt-2 space-y-2">
+        {online.length === 0 && <li className="text-sm text-muted-foreground">Ninguém conectado agora.</li>}
+        {online.map((p) => (
+          <li key={p.userId} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-md border border-border p-3">
+            <div className="min-w-0">
+              <p className="truncate font-medium">
+                {p.displayName}
+                {p.isSelf && <span className="font-normal text-muted-foreground"> (você)</span>}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {presenceStatusLabel[p.status]}
+                {p.tabs > 1 ? ` · ${p.tabs} abas` : ""}
+              </p>
+            </div>
+            {!p.isSelf && (
+              <button
+                type="button"
+                className={`${btn} shrink-0`}
+                aria-label={`Ir até ${p.displayName}`}
+                onClick={() => setNote(locatePerson(p.userId) ? `Você foi até ${p.displayName}.` : `Posição de ${p.displayName} ainda desconhecida.`)}
+              >
+                Ir até
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function DirectMode({
+  onOpenStation,
+  onCloseStation,
+  chat,
+  role,
+}: {
+  onOpenStation: (key: string, opener: HTMLElement) => void;
+  onCloseStation: () => void;
+  chat: ReactNode;
+  role: WorkspaceContext["role"];
+}) {
   const currentRoom = useOffice((s) => s.currentRoom);
   const openStation = useOffice((s) => s.openStation);
   const nearby = useOffice((s) => s.nearbyStation);
@@ -458,7 +642,9 @@ function DirectMode({ onOpenStation, onCloseStation }: { onOpenStation: (key: st
       </p>
       {openStation && <StationPanel stationKey={openStation} onClose={onCloseStation} />}
       <h2 className="text-lg">Modo direto</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Todas as ações do mapa, sem precisar andar.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Todas as ações do mapa, sem precisar andar. Seu papel: {roleLabel[role]}.</p>
+      <PeopleList />
+      {chat}
 
       <h3 className="mt-5 text-base">Áreas</h3>
       <ul className="mt-2 space-y-2">
@@ -527,11 +713,11 @@ function StationPanel({ stationKey, onClose }: { stationKey: string; onClose: ()
   );
 }
 
-function EditAvatar({ onDone }: { onDone: () => void }) {
+function EditAvatar({ onDone, userId }: { onDone: () => void; userId: string }) {
   const profile = useOffice((s) => s.profile);
   const first = useRef(profile);
   useEffect(() => {
     if (profile !== first.current) onDone();
   }, [profile, onDone]);
-  return <EntryForm />;
+  return <EntryForm userId={userId} />;
 }

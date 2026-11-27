@@ -10,43 +10,87 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as EscritorioRouteImport } from './routes/escritorio'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as EntrarRouteImport } from './routes/entrar'
+import { Route as AuthenticatedEscritorioRouteImport } from './routes/_authenticated/escritorio'
+import { Route as AuthenticatedOrganizacoesRouteImport } from './routes/_authenticated/organizacoes'
+import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EscritorioRoute = EscritorioRouteImport.update({
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntrarRoute = EntrarRouteImport.update({
+  id: '/entrar',
+  path: '/entrar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedEscritorioRoute = AuthenticatedEscritorioRouteImport.update({
   id: '/escritorio',
   path: '/escritorio',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedOrganizacoesRoute =
+  AuthenticatedOrganizacoesRouteImport.update({
+    id: '/organizacoes',
+    path: '/organizacoes',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const ConviteTokenRoute = ConviteTokenRouteImport.update({
+  id: '/convite/$token',
+  path: '/convite/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/escritorio': typeof EscritorioRoute
+  '/entrar': typeof EntrarRoute
+  '/escritorio': typeof AuthenticatedEscritorioRoute
+  '/organizacoes': typeof AuthenticatedOrganizacoesRoute
+  '/convite/$token': typeof ConviteTokenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/escritorio': typeof EscritorioRoute
+  '/entrar': typeof EntrarRoute
+  '/escritorio': typeof AuthenticatedEscritorioRoute
+  '/organizacoes': typeof AuthenticatedOrganizacoesRoute
+  '/convite/$token': typeof ConviteTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/escritorio': typeof EscritorioRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/entrar': typeof EntrarRoute
+  '/_authenticated/escritorio': typeof AuthenticatedEscritorioRoute
+  '/_authenticated/organizacoes': typeof AuthenticatedOrganizacoesRoute
+  '/convite/$token': typeof ConviteTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/escritorio'
+  fullPaths:
+    '/' | '/entrar' | '/escritorio' | '/organizacoes' | '/convite/$token'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/escritorio'
-  id: '__root__' | '/' | '/escritorio'
+  to: '/' | '/entrar' | '/escritorio' | '/organizacoes' | '/convite/$token'
+  id:
+    | '__root__'
+    | '/'
+    | '/_authenticated'
+    | '/entrar'
+    | '/_authenticated/escritorio'
+    | '/_authenticated/organizacoes'
+    | '/convite/$token'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  EscritorioRoute: typeof EscritorioRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  EntrarRoute: typeof EntrarRoute
+  ConviteTokenRoute: typeof ConviteTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -58,19 +102,62 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/escritorio': {
-      id: '/escritorio'
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrar': {
+      id: '/entrar'
+      path: '/entrar'
+      fullPath: '/entrar'
+      preLoaderRoute: typeof EntrarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/escritorio': {
+      id: '/_authenticated/escritorio'
       path: '/escritorio'
       fullPath: '/escritorio'
-      preLoaderRoute: typeof EscritorioRouteImport
+      preLoaderRoute: typeof AuthenticatedEscritorioRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/organizacoes': {
+      id: '/_authenticated/organizacoes'
+      path: '/organizacoes'
+      fullPath: '/organizacoes'
+      preLoaderRoute: typeof AuthenticatedOrganizacoesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/convite/$token': {
+      id: '/convite/$token'
+      path: '/convite/$token'
+      fullPath: '/convite/$token'
+      preLoaderRoute: typeof ConviteTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedEscritorioRoute: typeof AuthenticatedEscritorioRoute
+  AuthenticatedOrganizacoesRoute: typeof AuthenticatedOrganizacoesRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedEscritorioRoute: AuthenticatedEscritorioRoute,
+  AuthenticatedOrganizacoesRoute: AuthenticatedOrganizacoesRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  EscritorioRoute: EscritorioRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  EntrarRoute: EntrarRoute,
+  ConviteTokenRoute: ConviteTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

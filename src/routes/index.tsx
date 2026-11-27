@@ -44,10 +44,11 @@ const modeOptions: readonly ModeOption[] = [
 ];
 
 const capabilities: readonly { label: string; state: string }[] = [
-  { label: "Participantes", state: "Nenhum — modo local, sem conexão" },
+  { label: "Contas e organizações", state: "Disponíveis: entre com sua conta" },
+  { label: "Presença e chat", state: "Disponíveis para membros da mesma organização" },
   { label: "Chamadas", state: "Não configuradas" },
   { label: "Agentes de IA", state: "Não conectados" },
-  { label: "Escritório 3D", state: "Disponível em modo local, sem outras pessoas" },
+  { label: "Escritório 3D", state: "Disponível para membros da organização" },
 ];
 
 function Home() {
@@ -62,7 +63,7 @@ function Home() {
             <span className="text-muted-foreground"> · Imersão Virtual</span>
           </p>
           <span className="shrink-0 rounded-md border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">
-            Modo local
+            Versão piloto
           </span>
         </div>
       </header>
@@ -72,7 +73,7 @@ function Home() {
           Encontre pessoas, colabore e acesse seus conteúdos em um espaço compreensível.
         </h1>
         <p className="mt-4 max-w-2xl text-muted-foreground">
-          Versão local em construção. Nenhuma pessoa, chamada ou agente está conectado nesta etapa.
+          Versão em construção. Chamadas e agentes ainda não estão conectados.
         </p>
 
         <fieldset className="mt-12">
@@ -121,7 +122,7 @@ function Home() {
 
         {selected === "work" && (
           <Link
-            to="/escritorio"
+            to="/organizacoes"
             className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-5 py-2.5 font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Entrar no escritório

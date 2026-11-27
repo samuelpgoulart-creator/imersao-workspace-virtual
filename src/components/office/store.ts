@@ -13,7 +13,20 @@ export interface LocalProfile {
   appearance: AvatarAppearance;
 }
 
+export type ConnectionState = "connecting" | "online" | "reconnecting" | "offline";
+
+export interface OnlinePerson {
+  userId: string;
+  displayName: string;
+  appearanceKey: string;
+  status: PresenceStatus;
+  tabs: number;
+  isSelf: boolean;
+}
+
 export interface OfficeState {
+  connection: ConnectionState;
+  online: OnlinePerson[];
   profile: LocalProfile | null;
   status: PresenceStatus;
   reducedMotion: boolean;
@@ -29,11 +42,13 @@ export interface OfficeState {
   hydrated: boolean;
 }
 
-/** Only non-sensitive local preferences are persisted. */
-const STORAGE_KEY = "imersao-workspace:office-prefs:v1";
-type Persisted = Pick<OfficeState, "profile" | "status" | "reducedMotion" | "quality" | "showPerf">;
+/** Only non-sensitive local preferences are persisted (the profile now lives in the backend). */
+const STORAGE_KEY = "imersao-workspace:office-prefs:v2";
+type Persisted = Pick<OfficeState, "status" | "reducedMotion" | "quality" | "showPerf">;
 
 let state: OfficeState = {
+  connection: "connecting",
+  online: [],
   profile: null,
   status: "available",
   reducedMotion: false,
@@ -57,7 +72,7 @@ export function getOfficeState(): OfficeState {
 
 export function setOfficeState(patch: Partial<OfficeState>) {
   state = { ...state, ...patch };
-  if ("profile" in patch || "status" in patch || "reducedMotion" in patch || "quality" in patch || "showPerf" in patch) {
+  if ("status" in patch || "reducedMotion" in patch || "quality" in patch || "showPerf" in patch) {
     persist();
   }
   listeners.forEach((l) => l());
@@ -66,7 +81,6 @@ export function setOfficeState(patch: Partial<OfficeState>) {
 function persist() {
   if (typeof window === "undefined" || !state.hydrated) return;
   const data: Persisted = {
-    profile: state.profile,
     status: state.status,
     reducedMotion: state.reducedMotion,
     quality: state.quality,
@@ -92,7 +106,6 @@ export function hydrateOfficeState() {
   }
   state = {
     ...state,
-    profile: saved.profile ?? null,
     status: saved.status ?? "available",
     reducedMotion: saved.reducedMotion ?? prefersReduced,
     quality: saved.quality ?? "high",

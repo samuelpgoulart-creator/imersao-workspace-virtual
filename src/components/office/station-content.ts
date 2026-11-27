@@ -21,7 +21,7 @@ export function stationDetails(key: string): { summary: string; detail: string; 
         detail: "Áreas: Recepção, Operação, Lounge, Reunião e Laboratório XR. Use WASD ou as setas para andar, E para abrir estações, + e − para zoom e C para recentralizar.",
       };
     case "lounge-board":
-      return { summary: roomDescriptions["lounge"] ?? "", detail: "Nenhum aviso publicado. Avisos da equipe chegam quando houver contas e organizações (etapa 2)." };
+      return { summary: roomDescriptions["lounge"] ?? "", detail: "Nenhum aviso publicado. Use o chat do escritório para falar com a equipe." };
     case "meeting-board":
       return { summary: roomDescriptions["meeting"] ?? "", detail: "Nenhum conteúdo vinculado. Vínculos a projetos e documentos autorizados chegam na etapa 4." };
     case "xr-station":

@@ -41,3 +41,6 @@ use the editor.
 - Office movement/collision rules are pure TS in src/modules/spaces/navigation.ts with tests in src/test; the scene only draws. Why: verifiable without a GPU.
 - Per-frame avatar state lives in src/components/office/avatar-state.ts (outside React); one Stepper useFrame drives it. Why: no setState per frame.
 - /escritorio uses ssr:false and lazy-loads the 3D scene; direct mode must stay usable without it. Why: WebGL fallback.
+- Privileged org changes (create org, invites, roles, removal, chat send) go only through SECURITY DEFINER/INVOKER RPCs that read auth.uid(); tables grant authenticated only SELECT (+ narrow column grants). Why: client never sets workspace_id/role/author.
+- Realtime topics are private `ws:<workspace_id>:office`, authorized by can_access_realtime_topic(); positions are visual-only and validated in src/modules/presence/position.ts. Why: position never grants access.
+- Active workspace id in localStorage is only a hint; get_workspace_context validates it. Why: never trust client workspace_id.

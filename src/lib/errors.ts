@@ -1,0 +1,23 @@
+/** Maps backend error codes/messages to pt-BR text. Never shows raw provider details. */
+const MAP: Record<string, string> = {
+  not_a_member: "Você não tem acesso a esta organização.",
+  forbidden: "Você não tem permissão para esta ação.",
+  role_not_allowed: "Seu papel não permite conceder este papel.",
+  invalid_invitation: "Convite inválido, expirado, revogado ou já utilizado.",
+  email_mismatch: "Este convite foi enviado para outro e-mail.",
+  rate_limited: "Muitas ações em pouco tempo. Aguarde alguns segundos.",
+  workspace_limit: "Limite de organizações criadas atingido.",
+  owner_cannot_leave: "O dono não pode sair da própria organização.",
+  empty_message: "A mensagem está vazia.",
+  invalid_ttl: "Validade do convite inválida.",
+  "Invalid login credentials": "E-mail ou senha incorretos.",
+  "Email not confirmed": "Confirme seu e-mail antes de entrar.",
+  "User already registered": "Este e-mail já tem conta. Entre com sua senha.",
+};
+
+export function friendlyError(err: unknown): string {
+  const msg = err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : "";
+  for (const [k, v] of Object.entries(MAP)) if (msg.includes(k)) return v;
+  if (msg.toLowerCase().includes("password")) return "A senha precisa ter pelo menos 8 caracteres.";
+  return "Não foi possível concluir. Verifique a conexão e tente novamente.";
+}

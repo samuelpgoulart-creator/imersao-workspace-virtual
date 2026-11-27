@@ -3,11 +3,14 @@ import { useMemo, useRef } from "react";
 import * as THREE from "three";
 
 import type { Rect } from "@/domain/types";
+import { interpolate } from "@/modules/presence/position";
 import { nearestStation, roomAt, step } from "@/modules/spaces/navigation";
 import { officeFurniture, officeV1, officeWalls } from "@/modules/spaces/office-v1";
 import { sceneMaterials } from "@/scene/tokens";
 
+import { appearancePresets } from "./appearances";
 import { avatarState, readMoveInput } from "./avatar-state";
+import { remoteLabelEls, remotes } from "./remote-state";
 import { getOfficeState, setOfficeState, useOffice } from "./store";
 
 const CAMERA_OFFSET = new THREE.Vector3(20, 20, 20);
@@ -150,6 +153,57 @@ function Avatar() {
   );
 }
 
+function RemoteAvatar({ userId, appearanceKey }: { userId: string; appearanceKey: string }) {
+  const preset = appearancePresets.find((p) => p.key === appearanceKey) ?? appearancePresets[0]!;
+  const body = useMaterial(preset.appearance.bodyColor);
+  const accent = useMaterial(preset.appearance.accentColor);
+  const ref = useRef<THREE.Group>(null);
+  const camera = useThree((s) => s.camera);
+  const size = useThree((s) => s.size);
+  const v = useRef(new THREE.Vector3());
+  useFrame((_, delta) => {
+    const g = ref.current;
+    const r = remotes.get(userId);
+    const label = remoteLabelEls.get(userId);
+    if (!g) return;
+    if (!r?.hasPosition) {
+      g.visible = false;
+      if (label) label.style.display = "none";
+      return;
+    }
+    r.x = interpolate(r.x, r.tx, delta);
+    r.z = interpolate(r.z, r.tz, delta);
+    r.h = r.th;
+    g.visible = true;
+    g.position.set(r.x, 0, r.z);
+    g.rotation.y = r.h;
+    if (label) {
+      v.current.set(r.x, 2, r.z).project(camera);
+      label.style.display = "";
+      label.style.transform = `translate(-50%, -100%) translate(${((v.current.x + 1) / 2) * size.width}px, ${((1 - v.current.y) / 2) * size.height}px)`;
+    }
+  });
+  return (
+    <group ref={ref} visible={false}>
+      <mesh geometry={avatarBody} material={body} position={[0, 0.6, 0]} castShadow />
+      <mesh geometry={avatarHead} material={accent} position={[0, 1.32, 0]} castShadow />
+    </group>
+  );
+}
+
+function RemoteAvatars() {
+  const online = useOffice((s) => s.online);
+  return (
+    <group>
+      {online
+        .filter((p) => !p.isSelf)
+        .map((p) => (
+          <RemoteAvatar key={p.userId} userId={p.userId} appearanceKey={p.appearanceKey} />
+        ))}
+    </group>
+  );
+}
+
 /** The single per-frame stepper: input → simulation → derived UI state → camera. */
 function Stepper() {
   const camera = useThree((s) => s.camera);
@@ -245,6 +299,7 @@ export default function OfficeScene({ onContextLost }: { onContextLost: () => vo
       <Furniture />
       <Stations />
       <Avatar />
+      <RemoteAvatars />
       <Stepper />
     </Canvas>
   );

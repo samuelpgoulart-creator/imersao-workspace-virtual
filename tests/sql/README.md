@@ -1,0 +1,19 @@
+# Testes negativos de segurança (etapa 2)
+
+Executados em 27/11/2026 contra o banco do projeto, dentro de um bloco que se desfaz ao final (nenhum dado gravado), impersonando três pessoas fictícias com o papel `authenticated` e `request.jwt.claims`:
+
+- A: owner da Org Um · B: member da Org Um (via convite) · C: owner da Org Dois
+
+Resultado: **ALL_OK**. Casos cobertos:
+1. C reutiliza convite consumido → recusado; C usa convite de outro e-mail → recusado.
+2. C lê workspaces, memberships, canais, perfis e convites da Org Um → 0 linhas.
+3. C obtém contexto da Org Um (`get_workspace_context`) → recusado.
+4. C insere mensagem na Org Um; troca `workspace_id` (próprio id + canal da Org Um, e o inverso); usa `send_message` na Org Um → todos recusados (RLS + FK composta).
+5. C forja `author_id`; se autoinsere em memberships; cria convite na Org Um; altera workspace; apaga mensagens → recusados.
+6. C assina/lê/envia no tópico Realtime `ws:<org1>:office` → recusado.
+7. B altera o próprio papel (UPDATE direto e `set_member_role`), cria convite, remove o owner, edita perfil alheio → recusados.
+8. B envia a mesma mensagem duas vezes com o mesmo `client_id` → 1 linha; caracteres de controle removidos.
+9. A lê a mensagem de B; A tenta mudar o próprio papel → recusado; A remove B → B perde leitura e acesso ao tópico.
+10. 11ª mensagem em 10 s → recusada (limite de taxa).
+
+Para reexecutar, rode o bloco de testes da etapa 2 (registrado no histórico do projeto) com a ferramenta de SQL; ele termina com uma exceção ALL_OK para desfazer tudo.
