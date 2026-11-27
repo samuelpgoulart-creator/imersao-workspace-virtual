@@ -28,3 +28,13 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Implement only the requested stage (docs/implementation-plan.md); don't pre-create future tables, integrations or screens. Why: user-mandated incremental delivery.
+- Domain contracts live in src/domain (pure types, no UI/SDK). Why: shared by scene, direct mode and backend.
+- UI tokens in src/styles.css; 3D scene materials in src/scene/tokens.ts. Why: brand rules apply to UI, scene keeps content-useful colors.
+- One folder per domain module under src/modules (identity, organizations, spaces, presence, media, work, teaching, agents, operations). Why: modular monolith.
+- Every essential action must also work in DOM "direct mode". Why: accessibility and WebGL fallback.
+- Dates stored UTC, displayed via IANA zone with src/lib/time.ts. Why: no fixed offsets.
+- Backend is Lovable Cloud (from stage 2); media via LiveKit (stage 3); AI only server-side. Why: single backend, secrets off the client.
+- No brand gradient until official values exist; never redraw the logo. Why: brand manual.

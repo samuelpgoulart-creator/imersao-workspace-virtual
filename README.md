@@ -1,29 +1,16 @@
-# Welcome to your Lovable project
+# Imersão Workspace
 
-This project was built with [Lovable](https://lovable.dev).
+Nome provisório. Plataforma web 3D da Imersão Virtual para trabalho colaborativo e ensino ao vivo.
 
-## Build with Lovable
+**Estado:** etapa 0 — shell da aplicação, tela inicial, tokens de marca e contratos de domínio. Sem backend, chamadas ou agentes.
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+- Especificação: [docs/product-spec.md](docs/product-spec.md)
+- Etapas: [docs/implementation-plan.md](docs/implementation-plan.md)
+- Decisões: [docs/architecture-decisions.md](docs/architecture-decisions.md)
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+## Desenvolvimento
 ```
-
-## Built with
-
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
+bun install
+bun run dev
+bun run test
+```

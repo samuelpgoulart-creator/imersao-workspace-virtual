@@ -1,0 +1,19 @@
+/**
+ * 3D scene materials, intentionally separate from UI tokens (src/styles.css).
+ * Scene colors may be content-useful (zones, floors, furniture) and are not bound to the brand palette.
+ * Used from Etapa 1 onward.
+ */
+export const sceneMaterials = {
+  floor: "#2a2a2e",
+  wallLow: "#d9d6cf",
+  furnitureWood: "#b58a5c",
+  furnitureFabric: "#5b6b7a",
+  plant: "#4f8a5b",
+  zones: {
+    reception: "#c9b79c",
+    operations: "#8fa3b8",
+    meeting: "#a99cc4",
+    xr_lab: "#7fb3a8",
+    lounge: "#d1a48c",
+  },
+} as const;

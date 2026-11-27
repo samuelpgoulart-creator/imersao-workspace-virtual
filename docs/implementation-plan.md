@@ -1,0 +1,38 @@
+# Plano de implementação por etapas
+
+Cada etapa só é concluída com seus critérios comprovados. Testes não executados ficam como pendentes.
+
+## Etapa 0 — Estrutura e especificação executável ✅ (esta entrega)
+Shell da aplicação, tela inicial (Trabalho ativo, Ensino futuro), tokens de marca, contratos de domínio, mapa de módulos, documentação.
+Aceite: projeto abre, build passa, tipos compatíveis, etapa 1 delimitada.
+
+## Etapa 1 — Escritório local navegável e modo direto
+Escopo delimitado:
+- Cena low-poly com câmera ortográfica isométrica, carregada só no cliente (React.lazy + ClientOnly).
+- Template `office-v1` por dados (`LayoutTemplate`, schemaVersion 1): recepção, operação, reunião, laboratório XR, lounge; paredes baixas, obstáculos, entradas e estações. Geometrias próprias reutilizáveis, sem modelos externos.
+- Escolha de nome e aparência; avatar com nome visível; status Disponível/Focado/Ausente com rótulo.
+- WASD/setas relativos à câmera, movimento por delta de tempo, colisão AABB, sem mover durante digitação; zoom limitado, recentralizar, indicação de área.
+- Estações dos agentes Projetos e Comercial como "Não conectado"; painéis abrem/fecham preservando a cena e devolvem o foco.
+- Preferências locais sem dados sensíveis; selo "Modo local".
+- Modo direto DOM: lista de áreas e estações com as mesmas interações; alternativa sem WebGL, perda de contexto, movimento reduzido, qualidade.
+- Dependências novas: three, @react-three/fiber, @react-three/drei, zustand (somente se necessário).
+Aceite: entrar, circular sem atravessar obstáculos, selecionar estação, mudar status, recentralizar, usar a alternativa direta; build OK; tela pequena verificada; desempenho medido em dispositivo identificado.
+
+## Etapa 2 — Autenticação, isolamento entre organizações, presença e chat
+Lovable Cloud; tabelas base (profiles, workspaces, memberships, invitations, spaces, rooms, room_access_rules, workstations) e comunicação mínima; RLS com testes cruzados; Presence + Broadcast privados.
+
+## Etapa 3 — Chamadas por sala e piloto interno
+LiveKit com tokens do backend e permissão por sala. Requer conta e chaves LiveKit.
+
+## Etapa 4 — Projetos, tarefas e primeiro agente funcional
+Agente via backend, revisão humana, consumo mensurável, fila durável se necessário.
+
+## Etapa 5 — Turmas, aulas e atividades (piloto educacional adulto)
+
+## Etapa 6 — Preparação para clientes externos, operação e cobrança
+
+## Riscos e dependências
+- Fontes oficiais e logo não fornecidos: Poppins/Montserrat via Google Fonts; identificação textual.
+- Gradiente oficial sem valores exatos: não aplicado.
+- LiveKit (etapa 3) depende de conta externa.
+- Agentes longos podem exigir worker fora do runtime de funções.
