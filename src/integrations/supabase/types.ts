@@ -14,6 +14,168 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_quotas: {
+        Row: {
+          period_start: string
+          runs_limit: number
+          runs_used: number
+          workspace_id: string
+        }
+        Insert: {
+          period_start?: string
+          runs_limit?: number
+          runs_used?: number
+          workspace_id: string
+        }
+        Update: {
+          period_start?: string
+          runs_limit?: number
+          runs_used?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_quotas_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_runs: {
+        Row: {
+          agent_key: string
+          approved_at: string | null
+          approved_by: string | null
+          approved_version: number | null
+          attempts: number
+          briefing: string
+          client_request_id: string
+          created_at: string
+          document_ids: string[]
+          error: string | null
+          finished_at: string | null
+          id: string
+          lease_until: string | null
+          max_attempts: number
+          model: string | null
+          project_id: string
+          requested_by: string
+          result: Json | null
+          result_version: number
+          started_at: string | null
+          status: string
+          workspace_id: string
+        }
+        Insert: {
+          agent_key?: string
+          approved_at?: string | null
+          approved_by?: string | null
+          approved_version?: number | null
+          attempts?: number
+          briefing: string
+          client_request_id: string
+          created_at?: string
+          document_ids?: string[]
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          lease_until?: string | null
+          max_attempts?: number
+          model?: string | null
+          project_id: string
+          requested_by: string
+          result?: Json | null
+          result_version?: number
+          started_at?: string | null
+          status?: string
+          workspace_id: string
+        }
+        Update: {
+          agent_key?: string
+          approved_at?: string | null
+          approved_by?: string | null
+          approved_version?: number | null
+          attempts?: number
+          briefing?: string
+          client_request_id?: string
+          created_at?: string
+          document_ids?: string[]
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          lease_until?: string | null
+          max_attempts?: number
+          model?: string | null
+          project_id?: string
+          requested_by?: string
+          result?: Json | null
+          result_version?: number
+          started_at?: string | null
+          status?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_runs_project_id_workspace_id_fkey"
+            columns: ["project_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "workspace_id"]
+          },
+        ]
+      }
+      agent_usage: {
+        Row: {
+          attempt: number
+          created_at: string
+          duration_ms: number
+          id: string
+          input_tokens: number
+          model: string
+          outcome: string
+          output_tokens: number
+          run_id: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          attempt: number
+          created_at?: string
+          duration_ms?: number
+          id?: string
+          input_tokens?: number
+          model: string
+          outcome: string
+          output_tokens?: number
+          run_id: string
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          attempt?: number
+          created_at?: string
+          duration_ms?: number
+          id?: string
+          input_tokens?: number
+          model?: string
+          outcome?: string
+          output_tokens?: number
+          run_id?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_usage_run_id_workspace_id_fkey"
+            columns: ["run_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "agent_runs"
+            referencedColumns: ["id", "workspace_id"]
+          },
+        ]
+      }
       chat_channels: {
         Row: {
           created_at: string
@@ -187,6 +349,136 @@ export type Database = {
         }
         Relationships: []
       }
+      project_documents: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string
+          id: string
+          project_id: string
+          title: string
+          workspace_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          created_by: string
+          id?: string
+          project_id: string
+          title: string
+          workspace_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          project_id?: string
+          title?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_documents_project_id_workspace_id_fkey"
+            columns: ["project_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "workspace_id"]
+          },
+        ]
+      }
+      projects: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "projects_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tasks: {
+        Row: {
+          assignee_id: string | null
+          created_at: string
+          created_by: string
+          description: string
+          due_date: string | null
+          id: string
+          project_id: string
+          source_item_key: string | null
+          source_run_id: string | null
+          status: string
+          title: string
+          workspace_id: string
+        }
+        Insert: {
+          assignee_id?: string | null
+          created_at?: string
+          created_by: string
+          description?: string
+          due_date?: string | null
+          id?: string
+          project_id: string
+          source_item_key?: string | null
+          source_run_id?: string | null
+          status?: string
+          title: string
+          workspace_id: string
+        }
+        Update: {
+          assignee_id?: string | null
+          created_at?: string
+          created_by?: string
+          description?: string
+          due_date?: string | null
+          id?: string
+          project_id?: string
+          source_item_key?: string | null
+          source_run_id?: string | null
+          status?: string
+          title?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tasks_project_id_workspace_id_fkey"
+            columns: ["project_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id", "workspace_id"]
+          },
+          {
+            foreignKeyName: "tasks_source_run_id_workspace_id_fkey"
+            columns: ["source_run_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "agent_runs"
+            referencedColumns: ["id", "workspace_id"]
+          },
+        ]
+      }
       workspaces: {
         Row: {
           created_at: string
@@ -217,7 +509,61 @@ export type Database = {
     }
     Functions: {
       accept_invitation: { Args: { _token: string }; Returns: string }
+      add_project_document: {
+        Args: { _body: string; _project: string; _title: string }
+        Returns: string
+      }
+      approve_agent_run: {
+        Args: { _items: Json; _run: string; _version: number }
+        Returns: number
+      }
       can_access_realtime_topic: { Args: { _topic: string }; Returns: boolean }
+      cancel_agent_run: { Args: { _run: string }; Returns: undefined }
+      claim_agent_run: {
+        Args: { _lease_seconds: number; _run: string }
+        Returns: {
+          agent_key: string
+          approved_at: string | null
+          approved_by: string | null
+          approved_version: number | null
+          attempts: number
+          briefing: string
+          client_request_id: string
+          created_at: string
+          document_ids: string[]
+          error: string | null
+          finished_at: string | null
+          id: string
+          lease_until: string | null
+          max_attempts: number
+          model: string | null
+          project_id: string
+          requested_by: string
+          result: Json | null
+          result_version: number
+          started_at: string | null
+          status: string
+          workspace_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "agent_runs"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      complete_agent_run: {
+        Args: {
+          _attempt: number
+          _in: number
+          _model: string
+          _ms: number
+          _out: number
+          _result: Json
+          _run: string
+        }
+        Returns: boolean
+      }
       create_invitation: {
         Args: {
           _email: string
@@ -230,7 +576,39 @@ export type Database = {
           token: string
         }[]
       }
+      create_project: { Args: { _name: string; _ws: string }; Returns: string }
+      create_task: {
+        Args: {
+          _assignee: string
+          _due: string
+          _project: string
+          _title: string
+        }
+        Returns: string
+      }
       create_workspace: { Args: { _name: string }; Returns: string }
+      enqueue_project_agent_run: {
+        Args: {
+          _briefing: string
+          _client_request_id: string
+          _document_ids: string[]
+          _project: string
+        }
+        Returns: string
+      }
+      fail_agent_run: {
+        Args: {
+          _attempt: number
+          _error: string
+          _in: number
+          _model: string
+          _ms: number
+          _out: number
+          _retryable: boolean
+          _run: string
+        }
+        Returns: string
+      }
       get_workspace_context: {
         Args: { _ws: string }
         Returns: {
@@ -242,6 +620,7 @@ export type Database = {
         }[]
       }
       is_workspace_member: { Args: { _ws: string }; Returns: boolean }
+      is_workspace_worker: { Args: { _ws: string }; Returns: boolean }
       leave_workspace: { Args: { _ws: string }; Returns: undefined }
       remove_member: { Args: { _membership_id: string }; Returns: undefined }
       revoke_invitation: {
@@ -271,6 +650,10 @@ export type Database = {
           _membership_id: string
           _role: Database["public"]["Enums"]["workspace_role"]
         }
+        Returns: undefined
+      }
+      set_task_status: {
+        Args: { _status: string; _task: string }
         Returns: undefined
       }
       shares_workspace: { Args: { _other: string }; Returns: boolean }

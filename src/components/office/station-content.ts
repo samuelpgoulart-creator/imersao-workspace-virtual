@@ -5,9 +5,9 @@ export function stationDetails(key: string): { summary: string; detail: string; 
   switch (key) {
     case "agent-projects":
       return {
-        state: "Não conectado",
+        state: "Agente de IA",
         summary: "Agente de IA para apoio a projetos e tarefas.",
-        detail: "Este agente ainda não está conectado. Nenhuma tarefa é recebida e nenhuma resposta é gerada. Previsto para a etapa 4.",
+        detail: "Envie um briefing e documentos autorizados; o agente propõe resumo, lacunas e tarefas. Nada vira tarefa oficial sem sua aprovação.",
       };
     case "agent-sales":
       return {

@@ -15,6 +15,13 @@
       "when": 1795786094161,
       "tag": "0001_tighten_table_privileges",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795787508846,
+      "tag": "0002_projects_tasks_agent_runs",
+      "breakpoints": true
     }
   ]
 }

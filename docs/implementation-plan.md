@@ -32,7 +32,7 @@ Lovable Cloud; tabelas base (profiles, workspaces, memberships, invitations, spa
 LiveKit com tokens do backend e permissão por sala. Implementado: token temporário (10 min), salas do layout, tela só para não-convidados, ejeção ao remover membro, prévia/dispositivos, reconexão. Roteiro do piloto em docs/pilot-etapa-3.md.
 
 ## Etapa 4 — Projetos, tarefas e primeiro agente funcional
-Agente via backend, revisão humana, consumo mensurável, fila durável se necessário.
+Implementado: projetos, documentos, tarefas, Agente de Projetos com fila/lease, cota, consumo, revisão e aprovação versionada. Ver docs/agent-projects.md.
 
 ## Etapa 5 — Turmas, aulas e atividades (piloto educacional adulto)
 

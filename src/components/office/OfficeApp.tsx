@@ -20,6 +20,7 @@ import { officeV1, roomDescriptions } from "@/modules/spaces/office-v1";
 import { appearancePresets, defaultAppearanceKey } from "./appearances";
 import { MOVE_KEYS, avatarState } from "./avatar-state";
 import { CallPanel } from "./CallPanel";
+import { ProjectsAgentPanel } from "./ProjectsAgentPanel";
 import { OfficeChat } from "./OfficeChat";
 import { remoteLabelEls, remotes } from "./remote-state";
 import { stationDetails } from "./station-content";
@@ -406,6 +407,7 @@ function OfficeShell({ ctx, userId }: { ctx: WorkspaceContext; userId: string })
         <DirectMode
           chat={<OfficeChat channelId={ctx.officeChannelId} userId={userId} members={members.data} timeZone={ctx.timeZone} />}
           role={ctx.role}
+          agent={<ProjectsAgentPanel workspaceId={ctx.workspaceId} userId={userId} role={ctx.role} timeZone={ctx.timeZone} />}
           calls={<CallPanel workspaceId={ctx.workspaceId} role={ctx.role} defaultRoomKey="meeting" />}
           onOpenStation={(key, opener) => {
           openerRef.current = opener;
@@ -628,12 +630,14 @@ function DirectMode({
   onCloseStation,
   chat,
   calls,
+  agent,
   role,
 }: {
   onOpenStation: (key: string, opener: HTMLElement) => void;
   onCloseStation: () => void;
   chat: ReactNode;
   calls: ReactNode;
+  agent: ReactNode;
   role: WorkspaceContext["role"];
 }) {
   const currentRoom = useOffice((s) => s.currentRoom);
@@ -644,7 +648,7 @@ function DirectMode({
       <p className="sr-only" aria-live="polite">
         Você está em: {roomName(currentRoom)}
       </p>
-      {openStation && <StationPanel stationKey={openStation} onClose={onCloseStation} />}
+      {openStation && <StationPanel stationKey={openStation} onClose={onCloseStation} agent={agent} />}
       <h2 className="text-lg">Modo direto</h2>
       <p className="mt-1 text-sm text-muted-foreground">Todas as ações do mapa, sem precisar andar. Seu papel: {roleLabel[role]}.</p>
       <PeopleList />
@@ -686,7 +690,7 @@ function DirectMode({
               <div className="min-w-0">
                 <p className="font-medium">{w.label}</p>
                 <p className="text-xs text-muted-foreground">
-                  {w.kind === "agent" ? `Agente de IA · ${agentConnectionLabel.not_connected}` : "Informação local"}
+                  {w.kind === "agent" ? `Agente de IA · ${w.key === "agent-projects" ? "Disponível" : agentConnectionLabel.not_connected}` : "Informação local"}
                   {nearby === w.key ? " · perto de você" : ""}
                 </p>
               </div>
@@ -701,7 +705,7 @@ function DirectMode({
   );
 }
 
-function StationPanel({ stationKey, onClose }: { stationKey: string; onClose: () => void }) {
+function StationPanel({ stationKey, onClose, agent }: { stationKey: string; onClose: () => void; agent: ReactNode }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), [stationKey]);
   const d = stationDetails(stationKey);
@@ -718,6 +722,7 @@ function StationPanel({ stationKey, onClose }: { stationKey: string; onClose: ()
       {d.state && <p className="mt-2 inline-block rounded-md bg-secondary px-2 py-0.5 text-xs font-medium">{d.state}</p>}
       <p className="mt-2 text-sm">{d.summary}</p>
       <p className="mt-2 text-sm text-muted-foreground">{d.detail}</p>
+      {stationKey === "agent-projects" && agent}
     </section>
   );
 }

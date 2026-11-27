@@ -15,6 +15,7 @@ import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as AuthenticatedEscritorioRouteImport } from './routes/_authenticated/escritorio'
 import { Route as AuthenticatedOrganizacoesRouteImport } from './routes/_authenticated/organizacoes'
 import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
+import { Route as ApiPublicAgentWorkerRouteImport } from './routes/api/public/agent-worker'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,6 +47,11 @@ const ConviteTokenRoute = ConviteTokenRouteImport.update({
   path: '/convite/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAgentWorkerRoute = ApiPublicAgentWorkerRouteImport.update({
+  id: '/api/public/agent-worker',
+  path: '/api/public/agent-worker',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -53,6 +59,7 @@ export interface FileRoutesByFullPath {
   '/escritorio': typeof AuthenticatedEscritorioRoute
   '/organizacoes': typeof AuthenticatedOrganizacoesRoute
   '/convite/$token': typeof ConviteTokenRoute
+  '/api/public/agent-worker': typeof ApiPublicAgentWorkerRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -60,6 +67,7 @@ export interface FileRoutesByTo {
   '/escritorio': typeof AuthenticatedEscritorioRoute
   '/organizacoes': typeof AuthenticatedOrganizacoesRoute
   '/convite/$token': typeof ConviteTokenRoute
+  '/api/public/agent-worker': typeof ApiPublicAgentWorkerRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -69,13 +77,25 @@ export interface FileRoutesById {
   '/_authenticated/escritorio': typeof AuthenticatedEscritorioRoute
   '/_authenticated/organizacoes': typeof AuthenticatedOrganizacoesRoute
   '/convite/$token': typeof ConviteTokenRoute
+  '/api/public/agent-worker': typeof ApiPublicAgentWorkerRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/entrar' | '/escritorio' | '/organizacoes' | '/convite/$token'
+    | '/'
+    | '/entrar'
+    | '/escritorio'
+    | '/organizacoes'
+    | '/convite/$token'
+    | '/api/public/agent-worker'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/entrar' | '/escritorio' | '/organizacoes' | '/convite/$token'
+  to:
+    | '/'
+    | '/entrar'
+    | '/escritorio'
+    | '/organizacoes'
+    | '/convite/$token'
+    | '/api/public/agent-worker'
   id:
     | '__root__'
     | '/'
@@ -84,6 +104,7 @@ export interface FileRouteTypes {
     | '/_authenticated/escritorio'
     | '/_authenticated/organizacoes'
     | '/convite/$token'
+    | '/api/public/agent-worker'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -91,6 +112,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   EntrarRoute: typeof EntrarRoute
   ConviteTokenRoute: typeof ConviteTokenRoute
+  ApiPublicAgentWorkerRoute: typeof ApiPublicAgentWorkerRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -137,6 +159,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConviteTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/agent-worker': {
+      id: '/api/public/agent-worker'
+      path: '/api/public/agent-worker'
+      fullPath: '/api/public/agent-worker'
+      preLoaderRoute: typeof ApiPublicAgentWorkerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -158,6 +187,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   EntrarRoute: EntrarRoute,
   ConviteTokenRoute: ConviteTokenRoute,
+  ApiPublicAgentWorkerRoute: ApiPublicAgentWorkerRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
