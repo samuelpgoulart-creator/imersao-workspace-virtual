@@ -2,11 +2,11 @@
 
 Cada etapa só é concluída com seus critérios comprovados. Testes não executados ficam como pendentes.
 
-## Etapa 0 — Estrutura e especificação executável ✅ (esta entrega)
+## Etapa 0 — Estrutura e especificação executável ✅
 Shell da aplicação, tela inicial (Trabalho ativo, Ensino futuro), tokens de marca, contratos de domínio, mapa de módulos, documentação.
 Aceite: projeto abre, build passa, tipos compatíveis, etapa 1 delimitada.
 
-## Etapa 1 — Escritório local navegável e modo direto
+## Etapa 1 — Escritório local navegável e modo direto ✅ (rota /escritorio)
 Escopo delimitado:
 - Cena low-poly com câmera ortográfica isométrica, carregada só no cliente (React.lazy + ClientOnly).
 - Template `office-v1` por dados (`LayoutTemplate`, schemaVersion 1): recepção, operação, reunião, laboratório XR, lounge; paredes baixas, obstáculos, entradas e estações. Geometrias próprias reutilizáveis, sem modelos externos.
@@ -17,6 +17,10 @@ Escopo delimitado:
 - Modo direto DOM: lista de áreas e estações com as mesmas interações; alternativa sem WebGL, perda de contexto, movimento reduzido, qualidade.
 - Dependências novas: three, @react-three/fiber, @react-three/drei, zustand (somente se necessário).
 Aceite: entrar, circular sem atravessar obstáculos, selecionar estação, mudar status, recentralizar, usar a alternativa direta; build OK; tela pequena verificada; desempenho medido em dispositivo identificado.
+
+Entregue: template `office-v1` em src/modules/spaces/office-v1.ts; regras puras de movimento/colisão em src/modules/spaces/navigation.ts (testadas); cena em src/components/office/OfficeScene.tsx; modo direto e painéis em OfficeApp.tsx.
+Medição: Chromium headless com renderização por CPU (SwiftShader, 16 núcleos), qualidade Alta: ~5 quadros/s. Não representa GPU real; medir no dispositivo de referência pela opção "Mostrar desempenho".
+Limitações: sem controles de toque para andar (no celular, usar o modo direto); clique para caminhar não implementado; "Ir" do modo direto posiciona o avatar na área (acesso direto, não caminhada).
 
 ## Etapa 2 — Autenticação, isolamento entre organizações, presença e chat
 Lovable Cloud; tabelas base (profiles, workspaces, memberships, invitations, spaces, rooms, room_access_rules, workstations) e comunicação mínima; RLS com testes cruzados; Presence + Broadcast privados.

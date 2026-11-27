@@ -52,6 +52,8 @@ export interface Room {
   name: string;
   kind: RoomKind;
   area: Rect;
+  /** Safe arrival point used by direct-mode navigation (must be free of obstacles). */
+  spawn: Vec2;
 }
 
 export type WorkstationKind = "agent" | "content" | "project" | "info";

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { workspaceModeLabel } from "@/domain/labels";
@@ -47,7 +47,7 @@ const capabilities: readonly { label: string; state: string }[] = [
   { label: "Participantes", state: "Nenhum — modo local, sem conexão" },
   { label: "Chamadas", state: "Não configuradas" },
   { label: "Agentes de IA", state: "Não conectados" },
-  { label: "Escritório 3D", state: "Em construção — etapa 1" },
+  { label: "Escritório 3D", state: "Disponível em modo local, sem outras pessoas" },
 ];
 
 function Home() {
@@ -72,7 +72,7 @@ function Home() {
           Encontre pessoas, colabore e acesse seus conteúdos em um espaço compreensível.
         </h1>
         <p className="mt-4 max-w-2xl text-muted-foreground">
-          Versão inicial em construção. Nenhuma pessoa, chamada ou agente está conectado nesta etapa.
+          Versão local em construção. Nenhuma pessoa, chamada ou agente está conectado nesta etapa.
         </p>
 
         <fieldset className="mt-12">
@@ -118,6 +118,15 @@ function Home() {
             })}
           </div>
         </fieldset>
+
+        {selected === "work" && (
+          <Link
+            to="/escritorio"
+            className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-5 py-2.5 font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            Entrar no escritório
+          </Link>
+        )}
 
         <section aria-labelledby="status-heading" className="mt-12">
           <h2 id="status-heading" className="text-xl">
