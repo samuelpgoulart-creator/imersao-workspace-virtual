@@ -86,6 +86,7 @@ function Organizations() {
         </p>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <span className="hidden text-sm text-muted-foreground sm:inline">{email}</span>
+          <Link to="/administracao" className={btn}>Administração</Link>
           <button type="button" className={btn} onClick={() => void signOut("local")}>Sair</button>
           <button type="button" className={btn} onClick={() => void signOut("global")}>Sair de todos os dispositivos</button>
         </div>

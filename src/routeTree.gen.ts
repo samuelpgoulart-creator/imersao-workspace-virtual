@@ -12,11 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as EntrarRouteImport } from './routes/entrar'
+import { Route as AuthenticatedAdministracaoRouteImport } from './routes/_authenticated/administracao'
 import { Route as AuthenticatedEnsinoRouteImport } from './routes/_authenticated/ensino'
 import { Route as AuthenticatedEscritorioRouteImport } from './routes/_authenticated/escritorio'
 import { Route as AuthenticatedOrganizacoesRouteImport } from './routes/_authenticated/organizacoes'
 import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
 import { Route as ApiPublicAgentWorkerRouteImport } from './routes/api/public/agent-worker'
+import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicLivekitWebhookRouteImport } from './routes/api/public/livekit-webhook'
 
 const IndexRoute = IndexRouteImport.update({
@@ -33,6 +35,12 @@ const EntrarRoute = EntrarRouteImport.update({
   path: '/entrar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdministracaoRoute =
+  AuthenticatedAdministracaoRouteImport.update({
+    id: '/administracao',
+    path: '/administracao',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedEnsinoRoute = AuthenticatedEnsinoRouteImport.update({
   id: '/ensino',
   path: '/ensino',
@@ -59,6 +67,11 @@ const ApiPublicAgentWorkerRoute = ApiPublicAgentWorkerRouteImport.update({
   path: '/api/public/agent-worker',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
+  id: '/api/public/health',
+  path: '/api/public/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicLivekitWebhookRoute = ApiPublicLivekitWebhookRouteImport.update({
   id: '/api/public/livekit-webhook',
   path: '/api/public/livekit-webhook',
@@ -68,21 +81,25 @@ const ApiPublicLivekitWebhookRoute = ApiPublicLivekitWebhookRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/entrar': typeof EntrarRoute
+  '/administracao': typeof AuthenticatedAdministracaoRoute
   '/ensino': typeof AuthenticatedEnsinoRoute
   '/escritorio': typeof AuthenticatedEscritorioRoute
   '/organizacoes': typeof AuthenticatedOrganizacoesRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/api/public/agent-worker': typeof ApiPublicAgentWorkerRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/livekit-webhook': typeof ApiPublicLivekitWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/entrar': typeof EntrarRoute
+  '/administracao': typeof AuthenticatedAdministracaoRoute
   '/ensino': typeof AuthenticatedEnsinoRoute
   '/escritorio': typeof AuthenticatedEscritorioRoute
   '/organizacoes': typeof AuthenticatedOrganizacoesRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/api/public/agent-worker': typeof ApiPublicAgentWorkerRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/livekit-webhook': typeof ApiPublicLivekitWebhookRoute
 }
 export interface FileRoutesById {
@@ -90,11 +107,13 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/entrar': typeof EntrarRoute
+  '/_authenticated/administracao': typeof AuthenticatedAdministracaoRoute
   '/_authenticated/ensino': typeof AuthenticatedEnsinoRoute
   '/_authenticated/escritorio': typeof AuthenticatedEscritorioRoute
   '/_authenticated/organizacoes': typeof AuthenticatedOrganizacoesRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/api/public/agent-worker': typeof ApiPublicAgentWorkerRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/livekit-webhook': typeof ApiPublicLivekitWebhookRoute
 }
 export interface FileRouteTypes {
@@ -102,32 +121,38 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/entrar'
+    | '/administracao'
     | '/ensino'
     | '/escritorio'
     | '/organizacoes'
     | '/convite/$token'
     | '/api/public/agent-worker'
+    | '/api/public/health'
     | '/api/public/livekit-webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/entrar'
+    | '/administracao'
     | '/ensino'
     | '/escritorio'
     | '/organizacoes'
     | '/convite/$token'
     | '/api/public/agent-worker'
+    | '/api/public/health'
     | '/api/public/livekit-webhook'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/entrar'
+    | '/_authenticated/administracao'
     | '/_authenticated/ensino'
     | '/_authenticated/escritorio'
     | '/_authenticated/organizacoes'
     | '/convite/$token'
     | '/api/public/agent-worker'
+    | '/api/public/health'
     | '/api/public/livekit-webhook'
   fileRoutesById: FileRoutesById
 }
@@ -137,6 +162,7 @@ export interface RootRouteChildren {
   EntrarRoute: typeof EntrarRoute
   ConviteTokenRoute: typeof ConviteTokenRoute
   ApiPublicAgentWorkerRoute: typeof ApiPublicAgentWorkerRoute
+  ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicLivekitWebhookRoute: typeof ApiPublicLivekitWebhookRoute
 }
 
@@ -162,6 +188,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/entrar'
       preLoaderRoute: typeof EntrarRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/administracao': {
+      id: '/_authenticated/administracao'
+      path: '/administracao'
+      fullPath: '/administracao'
+      preLoaderRoute: typeof AuthenticatedAdministracaoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/ensino': {
       id: '/_authenticated/ensino'
@@ -198,6 +231,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAgentWorkerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/health': {
+      id: '/api/public/health'
+      path: '/api/public/health'
+      fullPath: '/api/public/health'
+      preLoaderRoute: typeof ApiPublicHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/livekit-webhook': {
       id: '/api/public/livekit-webhook'
       path: '/api/public/livekit-webhook'
@@ -209,12 +249,14 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAdministracaoRoute: typeof AuthenticatedAdministracaoRoute
   AuthenticatedEnsinoRoute: typeof AuthenticatedEnsinoRoute
   AuthenticatedEscritorioRoute: typeof AuthenticatedEscritorioRoute
   AuthenticatedOrganizacoesRoute: typeof AuthenticatedOrganizacoesRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAdministracaoRoute: AuthenticatedAdministracaoRoute,
   AuthenticatedEnsinoRoute: AuthenticatedEnsinoRoute,
   AuthenticatedEscritorioRoute: AuthenticatedEscritorioRoute,
   AuthenticatedOrganizacoesRoute: AuthenticatedOrganizacoesRoute,
@@ -229,6 +271,7 @@ const rootRouteChildren: RootRouteChildren = {
   EntrarRoute: EntrarRoute,
   ConviteTokenRoute: ConviteTokenRoute,
   ApiPublicAgentWorkerRoute: ApiPublicAgentWorkerRoute,
+  ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicLivekitWebhookRoute: ApiPublicLivekitWebhookRoute,
 }
 export const routeTree = rootRouteImport

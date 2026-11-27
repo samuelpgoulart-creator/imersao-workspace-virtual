@@ -1,0 +1,1 @@
+ALTER FUNCTION public.export_workspace(uuid) VOLATILE;

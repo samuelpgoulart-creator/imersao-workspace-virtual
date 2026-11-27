@@ -56,22 +56,36 @@ async function mintToken(cfg: LiveKitConfig, p: { room: string; grants: CallGran
   return { token: await at.toJwt(), url: cfg.url, room };
 }
 
-/** Removes a user from every call room of a workspace (forced exit on revocation). */
+/** Every provider room of a workspace (office, lessons, groups) — all start with ws_<uuid>__. */
+async function workspaceRooms(cfg: LiveKitConfig, workspaceId: string): Promise<string[]> {
+  const prefix = `ws_${workspaceId.toLowerCase()}__`;
+  const rooms = await roomService(cfg).listRooms();
+  return rooms.map((r) => r.name).filter((n) => n.startsWith(prefix));
+}
+
+/** Removes a user from every call room of a workspace, lessons and groups included (forced exit on revocation). */
 export async function ejectFromWorkspaceCalls(cfg: LiveKitConfig, workspaceId: string, userId: string) {
-  const host = cfg.url.replace(/^wss:/, "https:").replace(/^ws:/, "http:");
-  const svc = new RoomServiceClient(host, cfg.apiKey, cfg.apiSecret);
+  const svc = roomService(cfg);
+  const names = new Set([...callRoomKeys.map((k) => liveKitRoomName(workspaceId, k)), ...(await workspaceRooms(cfg, workspaceId).catch(() => []))]);
   let ejected = 0;
   await Promise.all(
-    callRoomKeys.map(async (key) => {
+    [...names].map(async (room) => {
       try {
-        await svc.removeParticipant(liveKitRoomName(workspaceId, key), userId);
+        await svc.removeParticipant(room, userId);
         ejected++;
       } catch {
-        // not in that room (or room does not exist): nothing to eject
+        // not in that room
       }
     }),
   );
   return ejected;
+}
+
+/** Closes every provider room of a workspace (suspension / offboarding). */
+export async function closeWorkspaceRooms(cfg: LiveKitConfig, workspaceId: string) {
+  const rooms = await workspaceRooms(cfg, workspaceId);
+  await closeRooms(cfg, rooms);
+  return rooms.length;
 }
 
 function roomService(cfg: LiveKitConfig) {

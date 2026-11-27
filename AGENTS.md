@@ -52,5 +52,6 @@ use the editor.
 - Lesson state changes only via set_lesson_status (server time); lesson call rooms are ws_<uuid>__lesson_<uuid>, tokens via requestLessonCallToken after lesson_call_access. Why: no client clock or room choice.
 - Live lessons: publish rights come only from lesson_room_access (stage/group); setStage updates LiveKit permissions and never enables devices; group transfer ejects from the previous room. Why: no remote device control, no cross-group leaks.
 - Lesson presence is written only by the signed LiveKit webhook (record_presence_event, service role, dedup by event id); corrections are new rows with author+reason. Why: trusted, auditable attendance.
+- Tenancy: workspace status gates every access helper (is_workspace_member/worker/admin, workspace_role_of, class_role_of); plans/modes are enforced inside RPCs; platform operators use user_roles + has_role, never org roles. Why: suspension cuts everything server-side.
 - The 3D engine takes a SceneLayout (office-v1, teaching-v1); layouts are data. Why: one engine for both modes.
 - Agent model calls only in src/lib/agents.server.ts with an allowlisted model and no tools. Why: retrieved content never grants capabilities.

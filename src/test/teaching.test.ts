@@ -91,3 +91,13 @@ describe("participation minutes", () => {
     expect(participationMinutes(iv)).toBe(40);
   });
 });
+
+import { usageLevel } from "@/modules/operations/tenancy";
+describe("plan usage levels", () => {
+  it("warns at 80% and is full at the limit", () => {
+    expect(usageLevel(7, 10)).toBe("ok");
+    expect(usageLevel(8, 10)).toBe("warn");
+    expect(usageLevel(10, 10)).toBe("full");
+    expect(usageLevel(0, 0)).toBe("full");
+  });
+});

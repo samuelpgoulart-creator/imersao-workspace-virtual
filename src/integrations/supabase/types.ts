@@ -61,6 +61,33 @@ export type Database = {
           },
         ]
       }
+      admin_audit: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          detail: Json
+          id: string
+          workspace_id: string | null
+        }
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          detail?: Json
+          id?: string
+          workspace_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          detail?: Json
+          id?: string
+          workspace_id?: string | null
+        }
+        Relationships: []
+      }
       agent_quotas: {
         Row: {
           period_start: string
@@ -1186,26 +1213,103 @@ export type Database = {
           },
         ]
       }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      workspace_plans: {
+        Row: {
+          agent_runs_month: number
+          billing_note: string
+          max_classes: number
+          max_members: number
+          plan_key: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          agent_runs_month?: number
+          billing_note?: string
+          max_classes?: number
+          max_members?: number
+          plan_key?: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          agent_runs_month?: number
+          billing_note?: string
+          max_classes?: number
+          max_members?: number
+          plan_key?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_plans_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       workspaces: {
         Row: {
+          accent_key: string
+          closure_requested_at: string | null
           created_at: string
           created_by: string
+          display_name: string | null
+          enabled_modes: string[]
           id: string
           name: string
+          purge_after: string | null
+          status: string
+          template_key: string
           time_zone: string
         }
         Insert: {
+          accent_key?: string
+          closure_requested_at?: string | null
           created_at?: string
           created_by: string
+          display_name?: string | null
+          enabled_modes?: string[]
           id?: string
           name: string
+          purge_after?: string | null
+          status?: string
+          template_key?: string
           time_zone?: string
         }
         Update: {
+          accent_key?: string
+          closure_requested_at?: string | null
           created_at?: string
           created_by?: string
+          display_name?: string | null
+          enabled_modes?: string[]
           id?: string
           name?: string
+          purge_after?: string | null
+          status?: string
+          template_key?: string
           time_zone?: string
         }
         Relationships: []
@@ -1215,6 +1319,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      _require_operator: { Args: never; Returns: undefined }
       _require_teacher: {
         Args: { _lesson: string }
         Returns: {
@@ -1268,6 +1373,7 @@ export type Database = {
       can_access_realtime_topic: { Args: { _topic: string }; Returns: boolean }
       can_see_course: { Args: { _course: string }; Returns: boolean }
       cancel_agent_run: { Args: { _run: string }; Returns: undefined }
+      cancel_workspace_closure: { Args: { _ws: string }; Returns: undefined }
       claim_agent_run: {
         Args: { _lease_seconds: number; _run: string }
         Returns: {
@@ -1381,6 +1487,7 @@ export type Database = {
         }
         Returns: string
       }
+      export_workspace: { Args: { _ws: string }; Returns: Json }
       fail_agent_run: {
         Args: {
           _attempt: number
@@ -1408,8 +1515,16 @@ export type Database = {
         Args: { _feedback: string; _submission: string }
         Returns: undefined
       }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
       is_workspace_admin: { Args: { _ws: string }; Returns: boolean }
       is_workspace_member: { Args: { _ws: string }; Returns: boolean }
+      is_workspace_owner_any: { Args: { _ws: string }; Returns: boolean }
       is_workspace_worker: { Args: { _ws: string }; Returns: boolean }
       leave_workspace: { Args: { _ws: string }; Returns: undefined }
       lesson_call_access: {
@@ -1437,6 +1552,20 @@ export type Database = {
           workspace_id: string
         }[]
       }
+      mode_enabled: { Args: { _mode: string; _ws: string }; Returns: boolean }
+      provision_workspace: {
+        Args: {
+          _name: string
+          _owner_email: string
+          _template: string
+          _time_zone: string
+        }
+        Returns: {
+          owner_token: string
+          workspace_id: string
+        }[]
+      }
+      purge_workspace: { Args: { _ws: string }; Returns: undefined }
       record_presence_event: {
         Args: {
           _at: string
@@ -1454,6 +1583,10 @@ export type Database = {
       }
       remove_member: { Args: { _membership_id: string }; Returns: undefined }
       request_lesson_entry: { Args: { _lesson: string }; Returns: string }
+      request_workspace_closure: {
+        Args: { _confirm_name: string; _ws: string }
+        Returns: string
+      }
       revoke_invitation: {
         Args: { _invitation_id: string }
         Returns: undefined
@@ -1524,6 +1657,21 @@ export type Database = {
         Args: { _status: string; _task: string }
         Returns: undefined
       }
+      set_workspace_plan: {
+        Args: {
+          _classes: number
+          _members: number
+          _modes: string[]
+          _note: string
+          _runs: number
+          _ws: string
+        }
+        Returns: undefined
+      }
+      set_workspace_status: {
+        Args: { _status: string; _ws: string }
+        Returns: undefined
+      }
       shares_workspace: { Args: { _other: string }; Returns: boolean }
       start_lesson_groups: {
         Args: { _lesson: string; _names: string[] }
@@ -1544,6 +1692,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      update_workspace_branding: {
+        Args: { _accent: string; _display_name: string; _ws: string }
+        Returns: undefined
+      }
       vote_lesson_poll: {
         Args: { _option: number; _poll: string }
         Returns: undefined
@@ -1552,8 +1704,23 @@ export type Database = {
         Args: { _ws: string }
         Returns: Database["public"]["Enums"]["workspace_role"]
       }
+      workspace_usage: {
+        Args: { _ws: string }
+        Returns: {
+          agent_runs_limit: number
+          agent_runs_month: number
+          agent_tokens_month: number
+          classes: number
+          lessons_month: number
+          max_classes: number
+          max_members: number
+          members: number
+          messages_month: number
+        }[]
+      }
     }
     Enums: {
+      app_role: "platform_admin"
       workspace_role: "owner" | "admin" | "member" | "guest"
     }
     CompositeTypes: {
@@ -1682,6 +1849,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      app_role: ["platform_admin"],
       workspace_role: ["owner", "admin", "member", "guest"],
     },
   },

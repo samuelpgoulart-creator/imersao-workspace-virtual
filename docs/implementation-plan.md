@@ -43,7 +43,11 @@ Não usado nesta etapa: Storage (materiais são texto) e canais Realtime novos (
 Entregue: palco (apresentador e fala concedidos pelo professor, que só libera ou suspende a publicação no LiveKit, nunca liga dispositivos); mão levantada; chat do plenário com modo (todos/professores/desligado) e chats de grupo isolados; enquete simples (um voto, resultado após encerrar); grupos com sala de mídia própria (ws_<uuid>__lesson_<uuid>__g_<uuid>), transferência que ejeta da sala anterior e reconecta ao destino, visita do professor e encerramento; presença por webhook assinado do LiveKit, deduplicada por id de evento, com correção auditada; relatório separado de participação e aprendizagem. Roteiro em docs/pilot-etapa-5b.md.
 Configuração necessária: webhook do LiveKit apontando para /api/public/livekit-webhook.
 
-## Etapa 6 — Preparação para clientes externos, operação e cobrança
+## Etapa 6A — Preparação para clientes externos ✅ (código e testes de banco; restauração real de backup e homologação pendentes)
+Entregue: operadores da plataforma (papel separado), provisionamento por modelo (Trabalho/Ensino/Híbrido) com convite do dono, modos ativos e limites (membros, turmas, agente/mês) validados no servidor, medição de uso, personalização (nome e cor da paleta), suspensão (corta dados, canais, chamadas e IA), exportação só pelo dono, desligamento com 30 dias e expurgo por operador, auditoria, /api/public/health, painel /administracao. Documentos em docs/operations/.
+Cobrança: manual (nota no plano).
+
+## Etapa 6 — Operação e cobrança (restante)
 
 ## Riscos e dependências
 - Fontes oficiais e logo não fornecidos: Poppins/Montserrat via Google Fonts; identificação textual.
