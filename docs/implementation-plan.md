@@ -54,3 +54,6 @@ Cobrança: manual (nota no plano).
 - Gradiente oficial sem valores exatos: não aplicado.
 - LiveKit (etapa 3) depende de conta externa.
 - Agentes longos podem exigir worker fora do runtime de funções.
+
+## Etapa 6B
+Plano em docs/stage-6b-plan.md. Implementação de cobrança aguarda escolha de provedor e autorização de escopo; LMS e agentes adicionais são entregas separadas.
