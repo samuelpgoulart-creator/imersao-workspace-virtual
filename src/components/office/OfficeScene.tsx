@@ -1,17 +1,21 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { createContext, useContext, useMemo, useRef } from "react";
 import * as THREE from "three";
 
 import type { Rect } from "@/domain/types";
 import { interpolate } from "@/modules/presence/position";
 import { nearestStation, roomAt, step } from "@/modules/spaces/navigation";
-import { officeFurniture, officeV1, officeWalls } from "@/modules/spaces/office-v1";
+import { officeScene } from "@/modules/spaces/office-v1";
+import type { SceneLayout } from "@/modules/spaces/scene-layout";
 import { sceneMaterials } from "@/scene/tokens";
 
 import { appearancePresets } from "./appearances";
 import { avatarState, readMoveInput } from "./avatar-state";
 import { remoteLabelEls, remotes } from "./remote-state";
 import { getOfficeState, setOfficeState, useOffice } from "./store";
+
+const SceneLayoutContext = createContext<SceneLayout>(officeScene);
+const useScene = () => useContext(SceneLayoutContext);
 
 const CAMERA_OFFSET = new THREE.Vector3(20, 20, 20);
 const WALL_HEIGHT = 1.1;
@@ -50,7 +54,11 @@ function Floors() {
     meeting: useMaterial(sceneMaterials.zones.meeting),
     xr_lab: useMaterial(sceneMaterials.zones.xr_lab),
     lounge: useMaterial(sceneMaterials.zones.lounge),
+    classroom: useMaterial(sceneMaterials.zones.classroom),
+    group_tables: useMaterial(sceneMaterials.zones.group_tables),
+    lab: useMaterial(sceneMaterials.zones.lab),
   } as const;
+  const { layout: officeV1 } = useScene();
   const base = useMaterial(sceneMaterials.floor);
   const b = officeV1.bounds;
   return (
@@ -65,6 +73,7 @@ function Floors() {
 
 function Walls() {
   const wall = useMaterial(sceneMaterials.wallLow);
+  const { layout: officeV1, walls: officeWalls } = useScene();
   const b = officeV1.bounds;
   const t = 0.15;
   const perimeter: Rect[] = [
@@ -85,17 +94,13 @@ function Furniture() {
   const fabric = useMaterial(sceneMaterials.furnitureFabric);
   const platform = useMaterial("#5f8f86");
   const plant = useMaterial(sceneMaterials.plant);
+  const { furniture: officeFurniture, plants } = useScene();
   return (
     <group>
       {officeFurniture.map((f) => (
         <Block key={f.key} rect={f.rect} height={f.height} material={f.kind === "sofa" ? fabric : f.kind === "platform" ? platform : wood} />
       ))}
-      {[
-        [-14.3, 9.3],
-        [14.3, 9.3],
-        [-0.8, -9.3],
-        [14.3, -9.3],
-      ].map(([x, z], i) => (
+      {plants.map(([x, z], i) => (
         <mesh key={i} geometry={pedestal} material={plant} position={[x ?? 0, 0.45, z ?? 0]} scale={[1, 1.4, 1]} castShadow />
       ))}
     </group>
@@ -109,6 +114,7 @@ function Stations() {
   const ringMat = useMaterial("#f5f1e6");
   const nearby = useOffice((s) => s.nearbyStation);
   const open = useOffice((s) => s.openStation);
+  const { layout: officeV1 } = useScene();
   return (
     <group>
       {officeV1.workstations.map((w) => {
@@ -212,6 +218,7 @@ function Stepper() {
   const lastTick = useRef(-1);
   const frames = useRef({ count: 0, elapsed: 0 });
   const target = useRef(new THREE.Vector3());
+  const { layout: officeV1 } = useScene();
 
   useFrame((_, delta) => {
     const s = getOfficeState();
@@ -263,7 +270,7 @@ function Stepper() {
   return null;
 }
 
-export default function OfficeScene({ onContextLost }: { onContextLost: () => void }) {
+export default function OfficeScene({ onContextLost, scene = officeScene }: { onContextLost: () => void; scene?: SceneLayout }) {
   const quality = useOffice((s) => s.quality);
   const high = quality === "high";
   return (
@@ -294,6 +301,7 @@ export default function OfficeScene({ onContextLost }: { onContextLost: () => vo
         shadow-camera-top={20}
         shadow-camera-bottom={-20}
       />
+      <SceneLayoutContext.Provider value={scene}>
       <Floors />
       <Walls />
       <Furniture />
@@ -301,6 +309,7 @@ export default function OfficeScene({ onContextLost }: { onContextLost: () => vo
       <Avatar />
       <RemoteAvatars />
       <Stepper />
+      </SceneLayoutContext.Provider>
     </Canvas>
   );
 }

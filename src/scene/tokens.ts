@@ -15,5 +15,8 @@ export const sceneMaterials = {
     meeting: "#a99cc4",
     xr_lab: "#7fb3a8",
     lounge: "#d1a48c",
+    classroom: "#b9aa8c",
+    group_tables: "#9cb39a",
+    lab: "#8eaec4",
   },
 } as const;

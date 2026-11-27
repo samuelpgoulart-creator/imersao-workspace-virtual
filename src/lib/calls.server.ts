@@ -1,7 +1,7 @@
 import { AccessToken, RoomServiceClient, TrackSource } from "livekit-server-sdk";
 
 import type { OrganizationRole } from "@/domain/types";
-import { CALL_TOKEN_TTL_SECONDS, callGrantsForRole, callRoomKeys, liveKitRoomName, type PublishSource } from "@/modules/media/call-policy";
+import { CALL_TOKEN_TTL_SECONDS, callGrantsForRole, callRoomKeys, lessonGrantsForClassRole, lessonRoomName, liveKitRoomName, type CallGrants, type ClassRole, type PublishSource } from "@/modules/media/call-policy";
 
 export interface LiveKitConfig {
   url: string;
@@ -25,13 +25,27 @@ const sourceMap: Record<PublishSource, TrackSource> = {
 };
 
 export async function mintCallToken(cfg: LiveKitConfig, p: { workspaceId: string; roomKey: string; userId: string; name: string; role: OrganizationRole }) {
-  const room = liveKitRoomName(p.workspaceId, p.roomKey);
-  const g = callGrantsForRole(p.role);
+  return mintToken(cfg, { room: liveKitRoomName(p.workspaceId, p.roomKey), grants: callGrantsForRole(p.role), userId: p.userId, name: p.name, metadata: { role: p.role } });
+}
+
+export async function mintLessonToken(cfg: LiveKitConfig, p: { workspaceId: string; lessonId: string; userId: string; name: string; classRole: ClassRole }) {
+  return mintToken(cfg, {
+    room: lessonRoomName(p.workspaceId, p.lessonId),
+    grants: lessonGrantsForClassRole(p.classRole),
+    userId: p.userId,
+    name: p.name,
+    metadata: { classRole: p.classRole },
+  });
+}
+
+async function mintToken(cfg: LiveKitConfig, p: { room: string; grants: CallGrants; userId: string; name: string; metadata: Record<string, string> }) {
+  const room = p.room;
+  const g = p.grants;
   const at = new AccessToken(cfg.apiKey, cfg.apiSecret, {
     identity: p.userId,
     name: p.name.slice(0, 60),
     ttl: CALL_TOKEN_TTL_SECONDS,
-    metadata: JSON.stringify({ role: p.role }),
+    metadata: JSON.stringify(p.metadata),
   });
   at.addGrant({
     room,
@@ -64,4 +78,24 @@ export async function ejectFromWorkspaceCalls(cfg: LiveKitConfig, workspaceId: s
     }),
   );
   return ejected;
+}
+
+function roomService(cfg: LiveKitConfig) {
+  const host = cfg.url.replace(/^wss:/, "https:").replace(/^ws:/, "http:");
+  return new RoomServiceClient(host, cfg.apiKey, cfg.apiSecret);
+}
+
+/** Ends a lesson's media room: every participant is disconnected (lesson ended). */
+export async function closeLessonRoom(cfg: LiveKitConfig, workspaceId: string, lessonId: string) {
+  try {
+    await roomService(cfg).deleteRoom(lessonRoomName(workspaceId, lessonId));
+  } catch {
+    // room never created: nothing to close
+  }
+}
+
+/** Removes one user from the given lesson rooms (unenrolment). */
+export async function ejectFromLessons(cfg: LiveKitConfig, workspaceId: string, lessonIds: string[], userId: string) {
+  const svc = roomService(cfg);
+  await Promise.all(lessonIds.map((id) => svc.removeParticipant(lessonRoomName(workspaceId, id), userId).catch(() => undefined)));
 }

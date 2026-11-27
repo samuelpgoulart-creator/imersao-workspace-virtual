@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as EntrarRouteImport } from './routes/entrar'
+import { Route as AuthenticatedEnsinoRouteImport } from './routes/_authenticated/ensino'
 import { Route as AuthenticatedEscritorioRouteImport } from './routes/_authenticated/escritorio'
 import { Route as AuthenticatedOrganizacoesRouteImport } from './routes/_authenticated/organizacoes'
 import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
@@ -30,6 +31,11 @@ const EntrarRoute = EntrarRouteImport.update({
   id: '/entrar',
   path: '/entrar',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedEnsinoRoute = AuthenticatedEnsinoRouteImport.update({
+  id: '/ensino',
+  path: '/ensino',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedEscritorioRoute = AuthenticatedEscritorioRouteImport.update({
   id: '/escritorio',
@@ -56,6 +62,7 @@ const ApiPublicAgentWorkerRoute = ApiPublicAgentWorkerRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/entrar': typeof EntrarRoute
+  '/ensino': typeof AuthenticatedEnsinoRoute
   '/escritorio': typeof AuthenticatedEscritorioRoute
   '/organizacoes': typeof AuthenticatedOrganizacoesRoute
   '/convite/$token': typeof ConviteTokenRoute
@@ -64,6 +71,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/entrar': typeof EntrarRoute
+  '/ensino': typeof AuthenticatedEnsinoRoute
   '/escritorio': typeof AuthenticatedEscritorioRoute
   '/organizacoes': typeof AuthenticatedOrganizacoesRoute
   '/convite/$token': typeof ConviteTokenRoute
@@ -74,6 +82,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/entrar': typeof EntrarRoute
+  '/_authenticated/ensino': typeof AuthenticatedEnsinoRoute
   '/_authenticated/escritorio': typeof AuthenticatedEscritorioRoute
   '/_authenticated/organizacoes': typeof AuthenticatedOrganizacoesRoute
   '/convite/$token': typeof ConviteTokenRoute
@@ -84,6 +93,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/entrar'
+    | '/ensino'
     | '/escritorio'
     | '/organizacoes'
     | '/convite/$token'
@@ -92,6 +102,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/entrar'
+    | '/ensino'
     | '/escritorio'
     | '/organizacoes'
     | '/convite/$token'
@@ -101,6 +112,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/entrar'
+    | '/_authenticated/ensino'
     | '/_authenticated/escritorio'
     | '/_authenticated/organizacoes'
     | '/convite/$token'
@@ -138,6 +150,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EntrarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/ensino': {
+      id: '/_authenticated/ensino'
+      path: '/ensino'
+      fullPath: '/ensino'
+      preLoaderRoute: typeof AuthenticatedEnsinoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/escritorio': {
       id: '/_authenticated/escritorio'
       path: '/escritorio'
@@ -170,11 +189,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedEnsinoRoute: typeof AuthenticatedEnsinoRoute
   AuthenticatedEscritorioRoute: typeof AuthenticatedEscritorioRoute
   AuthenticatedOrganizacoesRoute: typeof AuthenticatedOrganizacoesRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedEnsinoRoute: AuthenticatedEnsinoRoute,
   AuthenticatedEscritorioRoute: AuthenticatedEscritorioRoute,
   AuthenticatedOrganizacoesRoute: AuthenticatedOrganizacoesRoute,
 }

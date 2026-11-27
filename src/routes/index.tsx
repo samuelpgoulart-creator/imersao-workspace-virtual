@@ -10,7 +10,7 @@ export const Route = createFileRoute("/")({
       { title: "Início · Imersão Workspace" },
       {
         name: "description",
-        content: "Escolha o modo do Imersão Workspace: Trabalho disponível em versão local; Ensino em breve.",
+        content: "Escolha o modo do Imersão Workspace: Trabalho ou Ensino.",
       },
       { property: "og:title", content: "Início · Imersão Workspace" },
       {
@@ -38,8 +38,8 @@ const modeOptions: readonly ModeOption[] = [
   },
   {
     mode: "teaching",
-    description: "Campus com turmas, aulas, grupos e atividades.",
-    available: false,
+    description: "Campus com turmas, aulas, materiais e atividades. Grupos e palco ao vivo na etapa 5B.",
+    available: true,
   },
 ];
 
@@ -126,6 +126,14 @@ function Home() {
             className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-5 py-2.5 font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Entrar no escritório
+          </Link>
+        )}
+        {selected === "teaching" && (
+          <Link
+            to="/ensino"
+            className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-5 py-2.5 font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            Entrar no Ensino
           </Link>
         )}
 

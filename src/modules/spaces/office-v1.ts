@@ -26,7 +26,7 @@ export const officeWalls: readonly Rect[] = [
 ];
 
 /** Furniture footprints (solid). */
-export const officeFurniture: readonly { key: string; kind: "desk" | "sofa" | "table" | "platform" | "bench"; rect: Rect; height: number }[] = [
+export const officeFurniture: import("./scene-layout").SceneLayout["furniture"] = [
   { key: "reception-desk", kind: "desk", rect: r(-12, 7, -8, 8), height: 1 },
   { key: "ops-desk-1", kind: "desk", rect: r(-3, 4, -1, 5.5), height: 0.75 },
   { key: "ops-desk-2", kind: "desk", rect: r(1, 4, 3, 5.5), height: 0.75 },
@@ -69,4 +69,11 @@ export const roomDescriptions: Record<string, string> = {
   lounge: "Área de descanso e conversas informais.",
   meeting: "Sala com mesa para reuniões da equipe.",
   xr_lab: "Plataforma para testes de experiências imersivas.",
+};
+
+export const officeScene: import("./scene-layout").SceneLayout = {
+  layout: officeV1,
+  walls: officeWalls,
+  furniture: officeFurniture,
+  plants: [[-14.3, 9.3], [14.3, 9.3], [-0.8, -9.3], [14.3, -9.3]],
 };

@@ -1,5 +1,2 @@
-/**
- * Module: teaching — Turmas, aulas e atividades (etapa 5).
- * Boundary only in Etapa 0: no implementation yet.
- */
-export const moduleStatus = "planned" as const;
+/** Teaching module (Etapa 5A): courses, classes, enrolments, lessons, materials, text activities. */
+export * from "./lesson-state";

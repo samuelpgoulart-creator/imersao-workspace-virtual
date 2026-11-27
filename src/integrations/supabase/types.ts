@@ -14,6 +14,53 @@ export type Database = {
   }
   public: {
     Tables: {
+      activity_submissions: {
+        Row: {
+          activity_id: string
+          body: string
+          feedback: string | null
+          feedback_at: string | null
+          feedback_by: string | null
+          id: string
+          student_id: string
+          submitted_at: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          activity_id: string
+          body: string
+          feedback?: string | null
+          feedback_at?: string | null
+          feedback_by?: string | null
+          id?: string
+          student_id: string
+          submitted_at?: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          activity_id?: string
+          body?: string
+          feedback?: string | null
+          feedback_at?: string | null
+          feedback_by?: string | null
+          id?: string
+          student_id?: string
+          submitted_at?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activity_submissions_activity_id_workspace_id_fkey"
+            columns: ["activity_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "lesson_activities"
+            referencedColumns: ["id", "workspace_id"]
+          },
+        ]
+      }
       agent_quotas: {
         Row: {
           period_start: string
@@ -205,6 +252,114 @@ export type Database = {
           },
         ]
       }
+      class_members: {
+        Row: {
+          class_id: string
+          created_at: string
+          id: string
+          role: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          class_id: string
+          created_at?: string
+          id?: string
+          role: string
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          id?: string
+          role?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_members_class_id_workspace_id_fkey"
+            columns: ["class_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id", "workspace_id"]
+          },
+        ]
+      }
+      classes: {
+        Row: {
+          course_id: string
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+          time_zone: string
+          workspace_id: string
+        }
+        Insert: {
+          course_id: string
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+          time_zone?: string
+          workspace_id: string
+        }
+        Update: {
+          course_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+          time_zone?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "classes_course_id_workspace_id_fkey"
+            columns: ["course_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id", "workspace_id"]
+          },
+        ]
+      }
+      courses: {
+        Row: {
+          created_at: string
+          created_by: string
+          description: string
+          id: string
+          title: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          description?: string
+          id?: string
+          title: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          description?: string
+          id?: string
+          title?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "courses_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invitations: {
         Row: {
           created_at: string
@@ -252,6 +407,194 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "workspaces"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      lesson_activities: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          lesson_id: string
+          prompt: string
+          released_at: string | null
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          lesson_id: string
+          prompt: string
+          released_at?: string | null
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          lesson_id?: string
+          prompt?: string
+          released_at?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_activities_lesson_id_workspace_id_fkey"
+            columns: ["lesson_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id", "workspace_id"]
+          },
+        ]
+      }
+      lesson_attendance: {
+        Row: {
+          admitted_at: string | null
+          id: string
+          invited_by: string | null
+          last_seen_at: string
+          lesson_id: string
+          requested_at: string | null
+          status: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          admitted_at?: string | null
+          id?: string
+          invited_by?: string | null
+          last_seen_at?: string
+          lesson_id: string
+          requested_at?: string | null
+          status: string
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          admitted_at?: string | null
+          id?: string
+          invited_by?: string | null
+          last_seen_at?: string
+          lesson_id?: string
+          requested_at?: string | null
+          status?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_attendance_lesson_id_workspace_id_fkey"
+            columns: ["lesson_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id", "workspace_id"]
+          },
+        ]
+      }
+      lesson_materials: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string
+          id: string
+          lesson_id: string
+          released_at: string | null
+          title: string
+          workspace_id: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          created_by: string
+          id?: string
+          lesson_id: string
+          released_at?: string | null
+          title: string
+          workspace_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          lesson_id?: string
+          released_at?: string | null
+          title?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_materials_lesson_id_workspace_id_fkey"
+            columns: ["lesson_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id", "workspace_id"]
+          },
+        ]
+      }
+      lessons: {
+        Row: {
+          admission_mode: string
+          class_id: string
+          created_at: string
+          created_by: string
+          description: string
+          ended_at: string | null
+          ends_at: string | null
+          id: string
+          late_join: boolean
+          live_at: string | null
+          opened_at: string | null
+          starts_at: string | null
+          status: string
+          status_changed_by: string | null
+          title: string
+          workspace_id: string
+        }
+        Insert: {
+          admission_mode?: string
+          class_id: string
+          created_at?: string
+          created_by: string
+          description?: string
+          ended_at?: string | null
+          ends_at?: string | null
+          id?: string
+          late_join?: boolean
+          live_at?: string | null
+          opened_at?: string | null
+          starts_at?: string | null
+          status?: string
+          status_changed_by?: string | null
+          title: string
+          workspace_id: string
+        }
+        Update: {
+          admission_mode?: string
+          class_id?: string
+          created_at?: string
+          created_by?: string
+          description?: string
+          ended_at?: string | null
+          ends_at?: string | null
+          id?: string
+          late_join?: boolean
+          live_at?: string | null
+          opened_at?: string | null
+          starts_at?: string | null
+          status?: string
+          status_changed_by?: string | null
+          title?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lessons_class_id_workspace_id_fkey"
+            columns: ["class_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id", "workspace_id"]
           },
         ]
       }
@@ -509,6 +852,14 @@ export type Database = {
     }
     Functions: {
       accept_invitation: { Args: { _token: string }; Returns: string }
+      add_lesson_activity: {
+        Args: { _lesson: string; _prompt: string }
+        Returns: string
+      }
+      add_lesson_material: {
+        Args: { _body: string; _lesson: string; _title: string }
+        Returns: string
+      }
       add_project_document: {
         Args: { _body: string; _project: string; _title: string }
         Returns: string
@@ -518,6 +869,7 @@ export type Database = {
         Returns: number
       }
       can_access_realtime_topic: { Args: { _topic: string }; Returns: boolean }
+      can_see_course: { Args: { _course: string }; Returns: boolean }
       cancel_agent_run: { Args: { _run: string }; Returns: undefined }
       claim_agent_run: {
         Args: { _lease_seconds: number; _run: string }
@@ -552,6 +904,7 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      class_role_of: { Args: { _class: string }; Returns: string }
       complete_agent_run: {
         Args: {
           _attempt: number
@@ -564,6 +917,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      create_class: {
+        Args: { _course: string; _name: string; _time_zone: string }
+        Returns: string
+      }
+      create_course: {
+        Args: { _description: string; _title: string; _ws: string }
+        Returns: string
+      }
       create_invitation: {
         Args: {
           _email: string
@@ -575,6 +936,16 @@ export type Database = {
           invitation_id: string
           token: string
         }[]
+      }
+      create_lesson: {
+        Args: {
+          _class: string
+          _description: string
+          _ends: string
+          _starts: string
+          _title: string
+        }
+        Returns: string
       }
       create_project: { Args: { _name: string; _ws: string }; Returns: string }
       create_task: {
@@ -619,10 +990,30 @@ export type Database = {
           workspace_id: string
         }[]
       }
+      give_submission_feedback: {
+        Args: { _feedback: string; _submission: string }
+        Returns: undefined
+      }
+      is_workspace_admin: { Args: { _ws: string }; Returns: boolean }
       is_workspace_member: { Args: { _ws: string }; Returns: boolean }
       is_workspace_worker: { Args: { _ws: string }; Returns: boolean }
       leave_workspace: { Args: { _ws: string }; Returns: undefined }
+      lesson_call_access: {
+        Args: { _lesson: string }
+        Returns: {
+          allowed: boolean
+          class_role: string
+          reason: string
+          workspace_id: string
+        }[]
+      }
+      lesson_class_role: { Args: { _lesson: string }; Returns: string }
+      remove_class_member: {
+        Args: { _class: string; _user: string }
+        Returns: undefined
+      }
       remove_member: { Args: { _membership_id: string }; Returns: undefined }
+      request_lesson_entry: { Args: { _lesson: string }; Returns: string }
       revoke_invitation: {
         Args: { _invitation_id: string }
         Returns: undefined
@@ -645,6 +1036,22 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      set_class_member: {
+        Args: { _class: string; _role: string; _user: string }
+        Returns: string
+      }
+      set_content_released: {
+        Args: { _id: string; _kind: string; _released: boolean }
+        Returns: undefined
+      }
+      set_lesson_admission: {
+        Args: { _lesson: string; _status: string; _user: string }
+        Returns: undefined
+      }
+      set_lesson_status: {
+        Args: { _lesson: string; _to: string }
+        Returns: string
+      }
       set_member_role: {
         Args: {
           _membership_id: string
@@ -657,6 +1064,21 @@ export type Database = {
         Returns: undefined
       }
       shares_workspace: { Args: { _other: string }; Returns: boolean }
+      student_sees_lesson: { Args: { _lesson: string }; Returns: boolean }
+      submit_activity_answer: {
+        Args: { _activity: string; _body: string }
+        Returns: string
+      }
+      update_lesson_settings: {
+        Args: {
+          _admission: string
+          _ends: string
+          _late_join: boolean
+          _lesson: string
+          _starts: string
+        }
+        Returns: undefined
+      }
       workspace_role_of: {
         Args: { _ws: string }
         Returns: Database["public"]["Enums"]["workspace_role"]

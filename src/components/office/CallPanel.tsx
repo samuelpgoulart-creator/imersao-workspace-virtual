@@ -5,6 +5,7 @@ import type { LocalVideoTrack, Participant, Room, Track } from "livekit-client";
 
 import type { OrganizationRole } from "@/domain/types";
 import { getCallSetupStatus, requestCallToken } from "@/lib/calls.functions";
+import { requestLessonCallToken } from "@/lib/teaching.functions";
 import { canShareScreen } from "@/modules/media/call-policy";
 import { officeV1 } from "@/modules/spaces/office-v1";
 
@@ -23,6 +24,9 @@ const reasonText: Record<string, string> = {
   no_access: "Você não tem mais acesso a esta organização.",
   invalid_room: "Sala inválida.",
   session: "Sua sessão expirou. Entre novamente.",
+  lesson_not_open: "A aula não está aberta.",
+  lesson_not_live: "A aula ainda não começou ao vivo. Aguarde o professor.",
+  not_admitted: "Aguarde a admissão pelo professor na sala de espera.",
 };
 
 function TrackView({ track, muted }: { track: Track; muted?: boolean }) {
@@ -66,9 +70,19 @@ function collectTiles(room: Room): Tile[] {
   });
 }
 
-export function CallPanel({ workspaceId, role, defaultRoomKey }: { workspaceId: string; role: OrganizationRole; defaultRoomKey: string }) {
+/** Optional lesson mode: one server-derived room per lesson, token checked against class role and admission. */
+export interface LessonCall {
+  lessonId: string;
+  title: string;
+  canShare: boolean;
+}
+
+export function CallPanel({ workspaceId, role, defaultRoomKey, lesson }: { workspaceId: string; role: OrganizationRole; defaultRoomKey: string; lesson?: LessonCall }) {
   const statusFn = useServerFn(getCallSetupStatus);
-  const tokenFn = useServerFn(requestCallToken);
+  const officeTokenFn = useServerFn(requestCallToken);
+  const lessonTokenFn = useServerFn(requestLessonCallToken);
+  const tokenFn = (a: { data: { workspaceId: string; roomKey: string } }) =>
+    lesson ? lessonTokenFn({ data: { lessonId: lesson.lessonId } }) : officeTokenFn(a);
   const setup = useQuery({ queryKey: ["call-setup"], queryFn: () => statusFn(), staleTime: 60_000 });
 
   const [roomKey, setRoomKey] = useState(defaultRoomKey);
@@ -223,7 +237,7 @@ export function CallPanel({ workspaceId, role, defaultRoomKey }: { workspaceId: 
     setTiles(collectTiles(room));
   };
 
-  const roomName = officeV1.rooms.find((r) => r.key === roomKey)?.name ?? roomKey;
+  const roomName = lesson ? `Aula: ${lesson.title}` : officeV1.rooms.find((r) => r.key === roomKey)?.name ?? roomKey;
   const me = tiles.find((t) => t.isLocal);
 
   if (setup.isPending) return <p role="status" className="text-sm text-muted-foreground">Verificando chamadas…</p>;
@@ -243,14 +257,14 @@ export function CallPanel({ workspaceId, role, defaultRoomKey }: { workspaceId: 
     <div className="space-y-3 text-sm">
       {phase === "idle" && (
         <div className="space-y-2">
-          <label className="block">
+          {lesson ? <p className="font-semibold">{roomName}</p> : <label className="block">
             <span className="text-muted-foreground">Sala da chamada</span>
             <select value={roomKey} onChange={(e) => setRoomKey(e.target.value)} className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5">
               {officeV1.rooms.map((r) => (
                 <option key={r.key} value={r.key}>{r.name}</option>
               ))}
             </select>
-          </label>
+          </label>}
           <button type="button" onClick={() => void openPreview()} className="rounded-md bg-primary px-3 py-1.5 font-semibold text-primary-foreground">
             Preparar chamada
           </button>
@@ -321,7 +335,7 @@ export function CallPanel({ workspaceId, role, defaultRoomKey }: { workspaceId: 
             <button type="button" aria-pressed={me?.camOn ?? false} onClick={() => void toggle("cam")} className="rounded-md border border-border px-3 py-1.5">
               {me?.camOn ? "Desligar câmera" : "Ligar câmera"}
             </button>
-            {canShareScreen(role) && (
+            {(lesson ? lesson.canShare : canShareScreen(role)) && (
               <button type="button" aria-pressed={sharing} onClick={() => void toggle("screen")} className="rounded-md border border-border px-3 py-1.5">
                 {sharing ? "Parar compartilhamento" : "Compartilhar tela"}
               </button>
