@@ -34,7 +34,12 @@ LiveKit com tokens do backend e permissão por sala. Implementado: token tempor�
 ## Etapa 4 — Projetos, tarefas e primeiro agente funcional
 Implementado: projetos, documentos, tarefas, Agente de Projetos com fila/lease, cota, consumo, revisão e aprovação versionada. Ver docs/agent-projects.md.
 
-## Etapa 5 — Turmas, aulas e atividades (piloto educacional adulto)
+## Etapa 5A — Turmas e preparação de aulas ✅ (código e testes de banco; fluxo no navegador com contas reais pendente)
+Entregue: rota /ensino; cursos, turmas (fuso IANA próprio, padrão America/Sao_Paulo), matrículas e professores por turma, aulas com horários, materiais e atividades de texto com liberação, respostas e feedback; estados draft → scheduled → open → live → ended só por função no servidor (hora do servidor); sala de espera, convite (professor admite antes do pedido), entrada tardia configurável e reconexão (admitido continua admitido); chamada por aula (sala LiveKit derivada no servidor, token só para professor ou aluno admitido com aula ao vivo; encerrar fecha a sala; desmatrícula expulsa). Template 3D teaching-v1 (sala principal, mesas de grupo, laboratório) reutilizando o motor do escritório; modo direto cobre todas as ações.
+Admin institucional gerencia estrutura, mas não vê materiais/entregas nem recebe token sem ser professor da turma.
+Não usado nesta etapa: Storage (materiais são texto) e canais Realtime novos (estado da aula por consulta periódica de 5–15 s).
+
+## Etapa 5B — Aula ao vivo e grupos (não iniciada)
 
 ## Etapa 6 — Preparação para clientes externos, operação e cobrança
 

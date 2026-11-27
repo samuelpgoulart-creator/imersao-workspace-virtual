@@ -17,3 +17,9 @@ Resultado: **ALL_OK**. Casos cobertos:
 10. 11ª mensagem em 10 s → recusada (limite de taxa).
 
 Para reexecutar, rode o bloco de testes da etapa 2 (registrado no histórico do projeto) com a ferramenta de SQL; ele termina com uma exceção ALL_OK para desfazer tudo.
+
+
+# Etapa 5A — Ensino
+
+Executado em 27/11/2026, bloco desfeito ao final (ALL_OK). Pessoas fictícias: admin (owner), professor (member), aluno (guest), aluno de outra turma, dono de outra organização.
+Cobertos: admin cria curso/turma/matrícula mas não cria aula, não vê material/entrega e não recebe token; guest não vira professor; fuso inválido recusado; professor não cria aula em turma alheia; transições inválidas (draft→live, agendar sem início, ended→live) recusadas; aluno não vê rascunho nem material não liberado, não muda estado, não libera, não se admite, não dá feedback; sala de espera → admissão → token; entrega única por atividade (reenvio substitui), bloqueada após feedback; reconexão mantém admissão; aluno de outra turma e pessoa de outra organização não leem turma/aula/material/entrega, não entregam, não entram e não obtêm token; desmatrícula remove acesso e token; aula encerrada recusa token.
