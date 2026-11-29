@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import { BILLING_PLAN, graceExpired, graceUntil, monthlyTotalCents, planEffect, seatsValid } from "@/modules/operations/billing";
 
 describe("billing policy", () => {
+  it("uses the verified Stripe recurring price identifier", () => {
+    expect(BILLING_PLAN.priceId).toBe("price_1Uh7ycFhxilbTdawSc83kib2");
+  });
+
   it("charges R$ 37,00 per member per month in BRL", () => {
     expect(BILLING_PLAN.unitAmountCents).toBe(3700);
     expect(BILLING_PLAN.currency).toBe("BRL");

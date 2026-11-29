@@ -3,7 +3,7 @@
 Status: **cobrança implementada em modo de teste da Stripe** (conta própria da Imersão Virtual). LMS e agentes seguem só planejados.
 
 ## 0. Decisões e implementação (cobrança)
-- Provedor: Stripe (conta própria). Produto `prod_ViZ6UUA2oQSKox`, preço `price_1Uh7ycFhxiIbTdawSc83kib2`: R$ 37,00 por membro/mês, BRL. Carência: 7 dias.
+- Provedor: Stripe (conta própria). Produto `prod_ViZ6UUA2oQSKox`, preço `price_1Uh7ycFhxilbTdawSc83kib2`: R$ 37,00 por membro/mês, BRL. Carência: 7 dias.
 - Tabelas: `billing_subscriptions` (uma por organização) e `billing_events` (dedup por id). RPCs só service role: `billing_record_event`, `billing_finish_event`, `billing_set_customer`, `billing_apply_subscription`, `billing_enforce_grace`.
 - Checkout hospedado (`startCheckout`, só owner, vagas ≥ membros), Portal do cliente (`openBillingPortal`), conferência (`reconcileBilling`, owner/admin) em `/organizacoes`.
 - Webhook `POST /api/public/stripe-webhook`: assinatura + tolerância 300 s, dedup, re-leitura da assinatura na API da Stripe (resolve duplicados e fora de ordem). Eventos: checkout.session.completed, customer.subscription.*, invoice.paid/payment_failed/payment_succeeded.
