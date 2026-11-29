@@ -1,6 +1,15 @@
 # Etapa 6B — Plano (cobrança, LMS, agentes adicionais)
 
-Status: **planejamento apenas**. Nenhum provedor contratado, ativado ou com chave configurada. Nenhuma alteração de schema nesta entrega.
+Status: **cobrança implementada em modo de teste da Stripe** (conta própria da Imersão Virtual). LMS e agentes seguem só planejados.
+
+## 0. Decisões e implementação (cobrança)
+- Provedor: Stripe (conta própria). Produto `prod_ViZ6UUA2oQSKox`, preço `price_1Uh7ycFhxiIbTdawSc83kib2`: R$ 37,00 por membro/mês, BRL. Carência: 7 dias.
+- Tabelas: `billing_subscriptions` (uma por organização) e `billing_events` (dedup por id). RPCs só service role: `billing_record_event`, `billing_finish_event`, `billing_set_customer`, `billing_apply_subscription`, `billing_enforce_grace`.
+- Checkout hospedado (`startCheckout`, só owner, vagas ≥ membros), Portal do cliente (`openBillingPortal`), conferência (`reconcileBilling`, owner/admin) em `/organizacoes`.
+- Webhook `POST /api/public/stripe-webhook`: assinatura + tolerância 300 s, dedup, re-leitura da assinatura na API da Stripe (resolve duplicados e fora de ordem). Eventos: checkout.session.completed, customer.subscription.*, invoice.paid/payment_failed/payment_succeeded.
+- Efeitos: ativa → limite de membros = vagas; past_due/unpaid → carência de 7 dias, depois suspensão (fluxo 6A, sem apagar); pagamento reativa se a suspensão foi por cobrança; cancelada → limite congelado no nº atual de membros.
+- `POST /api/public/billing-reconcile` (segredo de cron) aplica fim de carência; agendamento ainda não criado.
+- Pendente: segredo `STRIPE_WEBHOOK_SECRET` e endpoint na Stripe; ativar Portal do cliente na Stripe; testes de aceite 1–8 em sandbox com eventos reais; estágio intermediário "somente leitura" (hoje vai direto para suspensão após a carência); Pix em assinaturas depende da Stripe Brasil; modo live após publicação e verificação da conta.
 
 ## 1. Cobrança — requisitos
 

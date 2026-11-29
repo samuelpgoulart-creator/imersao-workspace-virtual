@@ -250,6 +250,89 @@ export type Database = {
           },
         ]
       }
+      billing_events: {
+        Row: {
+          event_id: string
+          outcome: string
+          processed_at: string | null
+          received_at: string
+          type: string
+          workspace_id: string | null
+        }
+        Insert: {
+          event_id: string
+          outcome?: string
+          processed_at?: string | null
+          received_at?: string
+          type: string
+          workspace_id?: string | null
+        }
+        Update: {
+          event_id?: string
+          outcome?: string
+          processed_at?: string | null
+          received_at?: string
+          type?: string
+          workspace_id?: string | null
+        }
+        Relationships: []
+      }
+      billing_subscriptions: {
+        Row: {
+          cancel_at_period_end: boolean
+          created_at: string
+          current_period_end: string | null
+          environment: string
+          grace_until: string | null
+          price_id: string | null
+          seats: number
+          status: string
+          stripe_customer_id: string
+          stripe_subscription_id: string | null
+          suspended_by_billing: boolean
+          synced_at: string
+          workspace_id: string
+        }
+        Insert: {
+          cancel_at_period_end?: boolean
+          created_at?: string
+          current_period_end?: string | null
+          environment: string
+          grace_until?: string | null
+          price_id?: string | null
+          seats?: number
+          status?: string
+          stripe_customer_id: string
+          stripe_subscription_id?: string | null
+          suspended_by_billing?: boolean
+          synced_at?: string
+          workspace_id: string
+        }
+        Update: {
+          cancel_at_period_end?: boolean
+          created_at?: string
+          current_period_end?: string | null
+          environment?: string
+          grace_until?: string | null
+          price_id?: string | null
+          seats?: number
+          status?: string
+          stripe_customer_id?: string
+          stripe_subscription_id?: string | null
+          suspended_by_billing?: boolean
+          synced_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_subscriptions_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chat_channels: {
         Row: {
           created_at: string
@@ -1369,6 +1452,35 @@ export type Database = {
       assign_lesson_group: {
         Args: { _group: string; _lesson: string; _user: string }
         Returns: string
+      }
+      billing_apply_subscription: {
+        Args: {
+          _cancel_at_end: boolean
+          _customer: string
+          _env: string
+          _grace_days?: number
+          _period_end: string
+          _price: string
+          _seats: number
+          _source: string
+          _status: string
+          _sub: string
+          _ws: string
+        }
+        Returns: Json
+      }
+      billing_enforce_grace: { Args: never; Returns: number }
+      billing_finish_event: {
+        Args: { _event_id: string; _outcome: string; _ws: string }
+        Returns: undefined
+      }
+      billing_record_event: {
+        Args: { _event_id: string; _type: string }
+        Returns: boolean
+      }
+      billing_set_customer: {
+        Args: { _customer: string; _env: string; _ws: string }
+        Returns: undefined
       }
       can_access_realtime_topic: { Args: { _topic: string }; Returns: boolean }
       can_see_course: { Args: { _course: string }; Returns: boolean }

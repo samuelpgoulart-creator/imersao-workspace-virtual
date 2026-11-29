@@ -55,3 +55,5 @@ use the editor.
 - Tenancy: workspace status gates every access helper (is_workspace_member/worker/admin, workspace_role_of, class_role_of); plans/modes are enforced inside RPCs; platform operators use user_roles + has_role, never org roles. Why: suspension cuts everything server-side.
 - The 3D engine takes a SceneLayout (office-v1, teaching-v1); layouts are data. Why: one engine for both modes.
 - Agent model calls only in src/lib/agents.server.ts with an allowlisted model and no tools. Why: retrieved content never grants capabilities.
+- Billing: Stripe (user's own key) per-member subscription; price/plan constants and grace policy in src/modules/operations/billing.ts. Local plan changes only via billing_apply_subscription (service role) with state re-read from the Stripe API in src/lib/billing.server.ts — never from the checkout return URL. Why: duplicate/out-of-order webhooks converge and clients can't forge plans.
+- Stripe webhook /api/public/stripe-webhook verifies signature before anything, dedups by event id (billing_events; failed events may retry). Why: idempotent, authenticated provider events.

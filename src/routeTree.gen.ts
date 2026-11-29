@@ -18,8 +18,10 @@ import { Route as AuthenticatedEscritorioRouteImport } from './routes/_authentic
 import { Route as AuthenticatedOrganizacoesRouteImport } from './routes/_authenticated/organizacoes'
 import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
 import { Route as ApiPublicAgentWorkerRouteImport } from './routes/api/public/agent-worker'
+import { Route as ApiPublicBillingReconcileRouteImport } from './routes/api/public/billing-reconcile'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicLivekitWebhookRouteImport } from './routes/api/public/livekit-webhook'
+import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -67,6 +69,12 @@ const ApiPublicAgentWorkerRoute = ApiPublicAgentWorkerRouteImport.update({
   path: '/api/public/agent-worker',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicBillingReconcileRoute =
+  ApiPublicBillingReconcileRouteImport.update({
+    id: '/api/public/billing-reconcile',
+    path: '/api/public/billing-reconcile',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
   id: '/api/public/health',
   path: '/api/public/health',
@@ -75,6 +83,11 @@ const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
 const ApiPublicLivekitWebhookRoute = ApiPublicLivekitWebhookRouteImport.update({
   id: '/api/public/livekit-webhook',
   path: '/api/public/livekit-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
+  id: '/api/public/stripe-webhook',
+  path: '/api/public/stripe-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -87,8 +100,10 @@ export interface FileRoutesByFullPath {
   '/organizacoes': typeof AuthenticatedOrganizacoesRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/api/public/agent-worker': typeof ApiPublicAgentWorkerRoute
+  '/api/public/billing-reconcile': typeof ApiPublicBillingReconcileRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/livekit-webhook': typeof ApiPublicLivekitWebhookRoute
+  '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -99,8 +114,10 @@ export interface FileRoutesByTo {
   '/organizacoes': typeof AuthenticatedOrganizacoesRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/api/public/agent-worker': typeof ApiPublicAgentWorkerRoute
+  '/api/public/billing-reconcile': typeof ApiPublicBillingReconcileRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/livekit-webhook': typeof ApiPublicLivekitWebhookRoute
+  '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -113,8 +130,10 @@ export interface FileRoutesById {
   '/_authenticated/organizacoes': typeof AuthenticatedOrganizacoesRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/api/public/agent-worker': typeof ApiPublicAgentWorkerRoute
+  '/api/public/billing-reconcile': typeof ApiPublicBillingReconcileRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/livekit-webhook': typeof ApiPublicLivekitWebhookRoute
+  '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -127,8 +146,10 @@ export interface FileRouteTypes {
     | '/organizacoes'
     | '/convite/$token'
     | '/api/public/agent-worker'
+    | '/api/public/billing-reconcile'
     | '/api/public/health'
     | '/api/public/livekit-webhook'
+    | '/api/public/stripe-webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -139,8 +160,10 @@ export interface FileRouteTypes {
     | '/organizacoes'
     | '/convite/$token'
     | '/api/public/agent-worker'
+    | '/api/public/billing-reconcile'
     | '/api/public/health'
     | '/api/public/livekit-webhook'
+    | '/api/public/stripe-webhook'
   id:
     | '__root__'
     | '/'
@@ -152,8 +175,10 @@ export interface FileRouteTypes {
     | '/_authenticated/organizacoes'
     | '/convite/$token'
     | '/api/public/agent-worker'
+    | '/api/public/billing-reconcile'
     | '/api/public/health'
     | '/api/public/livekit-webhook'
+    | '/api/public/stripe-webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -162,8 +187,10 @@ export interface RootRouteChildren {
   EntrarRoute: typeof EntrarRoute
   ConviteTokenRoute: typeof ConviteTokenRoute
   ApiPublicAgentWorkerRoute: typeof ApiPublicAgentWorkerRoute
+  ApiPublicBillingReconcileRoute: typeof ApiPublicBillingReconcileRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicLivekitWebhookRoute: typeof ApiPublicLivekitWebhookRoute
+  ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -231,6 +258,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAgentWorkerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/billing-reconcile': {
+      id: '/api/public/billing-reconcile'
+      path: '/api/public/billing-reconcile'
+      fullPath: '/api/public/billing-reconcile'
+      preLoaderRoute: typeof ApiPublicBillingReconcileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/health': {
       id: '/api/public/health'
       path: '/api/public/health'
@@ -243,6 +277,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/livekit-webhook'
       fullPath: '/api/public/livekit-webhook'
       preLoaderRoute: typeof ApiPublicLivekitWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/stripe-webhook': {
+      id: '/api/public/stripe-webhook'
+      path: '/api/public/stripe-webhook'
+      fullPath: '/api/public/stripe-webhook'
+      preLoaderRoute: typeof ApiPublicStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -271,8 +312,10 @@ const rootRouteChildren: RootRouteChildren = {
   EntrarRoute: EntrarRoute,
   ConviteTokenRoute: ConviteTokenRoute,
   ApiPublicAgentWorkerRoute: ApiPublicAgentWorkerRoute,
+  ApiPublicBillingReconcileRoute: ApiPublicBillingReconcileRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicLivekitWebhookRoute: ApiPublicLivekitWebhookRoute,
+  ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

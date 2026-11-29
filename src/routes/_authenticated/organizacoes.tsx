@@ -1,5 +1,7 @@
 import { useServerFn } from "@tanstack/react-start";
 import { removeMemberAndEject } from "@/lib/calls.functions";
+import { getBillingStatus, openBillingPortal, reconcileBilling, startCheckout } from "@/lib/billing.functions";
+import { BILLING_PLAN, GRACE_DAYS, billingStatusLabel, formatBRL, monthlyTotalCents, seatsValid } from "@/modules/operations/billing";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
@@ -229,6 +231,7 @@ function WorkspaceAdmin({ workspaceId, name, role, userId, onEnter }: { workspac
           );
         })}
       </ul>
+      {isManager && <Billing workspaceId={workspaceId} />}
       {isManager && <Invitations workspaceId={workspaceId} role={role} />}
       {role !== "owner" && (
         <button type="button" className={`${btn} mt-8`} onClick={() => window.confirm("Sair desta organização?") && leave.mutate()}>
@@ -328,5 +331,123 @@ function Invitations({ workspaceId, role }: { workspaceId: string; role: Organiz
         })}
       </ul>
     </>
+  );
+}
+
+const billingReason: Record<string, string> = {
+  not_configured: "A cobrança ainda não está configurada.",
+  forbidden: "Somente o dono da organização pode fazer isso.",
+  seats_below_members: "O número de vagas precisa cobrir todas as pessoas da organização.",
+  already_subscribed: "Já existe uma assinatura. Use “Gerenciar assinatura”.",
+  no_customer: "Esta organização ainda não tem assinatura.",
+  portal_unavailable: "O portal de assinatura ainda não está ativado na Stripe.",
+  provider_error: "A Stripe não respondeu. Tente novamente em instantes.",
+};
+const reconcileText: Record<string, string> = {
+  plan_active: "Assinatura conferida com a Stripe: ativa.",
+  reactivated: "Pagamento confirmado: organização reativada.",
+  grace: `Pagamento em atraso: carência de ${GRACE_DAYS} dias em andamento.`,
+  suspended_delinquent: "Carência encerrada: organização suspensa até o pagamento.",
+  plan_frozen: "Assinatura encerrada: novas pessoas ficam bloqueadas; nada foi apagado.",
+  no_customer: "Ainda não há assinatura para conferir.",
+  no_subscription: "Nenhuma assinatura encontrada na Stripe.",
+  none: "Conferido com a Stripe.",
+  not_configured: "A cobrança ainda não está configurada.",
+  provider_error: "A Stripe não respondeu. Tente novamente em instantes.",
+};
+
+function Billing({ workspaceId }: { workspaceId: string }) {
+  const qc = useQueryClient();
+  const fetchStatus = useServerFn(getBillingStatus);
+  const checkout = useServerFn(startCheckout);
+  const portal = useServerFn(openBillingPortal);
+  const reconcile = useServerFn(reconcileBilling);
+  const returned = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("assinatura") === "retorno";
+  const status = useQuery({
+    queryKey: ["billing", workspaceId],
+    queryFn: () => fetchStatus({ data: { workspaceId } }),
+    refetchInterval: returned ? 5000 : false,
+  });
+  const [seats, setSeats] = useState<number | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const v = status.data;
+  const seatCount = seats ?? Math.max(1, v?.members ?? 1);
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["billing", workspaceId] });
+
+  const goCheckout = useMutation({
+    mutationFn: () => checkout({ data: { workspaceId, seats: seatCount } }),
+    onSuccess: (r) => {
+      if (r.ok) window.open(r.url, "_blank", "noopener");
+      else setMsg(billingReason[r.reason] ?? "Não foi possível abrir o pagamento.");
+    },
+    onError: (e) => setMsg(friendlyError(e)),
+  });
+  const goPortal = useMutation({
+    mutationFn: () => portal({ data: { workspaceId } }),
+    onSuccess: (r) => {
+      if (r.ok) window.open(r.url, "_blank", "noopener");
+      else setMsg(billingReason[r.reason] ?? "Não foi possível abrir o portal.");
+    },
+    onError: (e) => setMsg(friendlyError(e)),
+  });
+  const check = useMutation({
+    mutationFn: () => reconcile({ data: { workspaceId } }),
+    onSuccess: (r) => { setMsg(reconcileText[r.effect] ?? "Conferido com a Stripe."); refresh(); },
+    onError: (e) => setMsg(friendlyError(e)),
+  });
+
+  const sub = v?.subscription ?? null;
+  const live = sub && !["canceled", "incomplete_expired"].includes(sub.status);
+
+  return (
+    <section aria-labelledby="billing-h" className="mt-8">
+      <h3 id="billing-h" className="text-lg">Assinatura</h3>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {BILLING_PLAN.label}: {formatBRL(BILLING_PLAN.unitAmountCents)} por pessoa por mês. Uma vaga = uma pessoa na organização.
+      </p>
+      {status.isPending && <p role="status" className="mt-3 text-sm text-muted-foreground">Carregando…</p>}
+      {status.isError && <p role="alert" className="mt-3 text-sm text-primary">{friendlyError(status.error)}</p>}
+      {v && !v.configured && <p className="mt-3 text-sm">Cobrança pendente de configuração.</p>}
+      {v && v.configured && (
+        <div className="mt-3 space-y-3 rounded-md border border-border p-4 text-sm">
+          {sub?.environment === "sandbox" && <p className="font-medium">Modo de teste da Stripe — nenhum pagamento real.</p>}
+          {!v.webhookConfigured && <p>Confirmação automática de pagamentos ainda não configurada; use “Conferir com a Stripe”.</p>}
+          {returned && !live && <p role="status">Processando pagamento… o plano muda só quando a Stripe confirmar.</p>}
+          {sub ? (
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+              <dt className="text-muted-foreground">Situação</dt><dd>{billingStatusLabel[sub.status] ?? sub.status}</dd>
+              <dt className="text-muted-foreground">Vagas</dt><dd>{sub.seats} ({formatBRL(monthlyTotalCents(sub.seats))}/mês) · {v.members} em uso</dd>
+              {sub.currentPeriodEnd && (<><dt className="text-muted-foreground">{sub.cancelAtPeriodEnd ? "Termina em" : "Renova em"}</dt><dd>{formatInTimeZone(sub.currentPeriodEnd)}</dd></>)}
+              {sub.graceUntil && (<><dt className="text-muted-foreground">Carência até</dt><dd>{formatInTimeZone(sub.graceUntil)} — depois a organização é suspensa, sem apagar dados.</dd></>)}
+              {sub.suspendedByBilling && (<><dt className="text-muted-foreground">Acesso</dt><dd>Suspenso por falta de pagamento; volta ao pagar.</dd></>)}
+            </dl>
+          ) : (
+            <p>Sem assinatura ativa. {v.members} {v.members === 1 ? "pessoa" : "pessoas"} na organização.</p>
+          )}
+          {msg && <p role="status">{msg}</p>}
+          {v.canManage ? (
+            <div className="flex flex-wrap items-end gap-2">
+              {!live && (
+                <>
+                  <label className="text-sm">Vagas
+                    <input type="number" min={Math.max(1, v.members)} max={10000} className={`${field} mt-1 block w-24`} value={seatCount} onChange={(e) => setSeats(Number(e.target.value))} />
+                  </label>
+                  <button type="button" className={primary} disabled={goCheckout.isPending || !seatsValid(seatCount, v.members)} onClick={() => { setMsg(null); goCheckout.mutate(); }}>
+                    Assinar · {formatBRL(monthlyTotalCents(seatCount))}/mês
+                  </button>
+                </>
+              )}
+              {sub && <button type="button" className={btn} disabled={goPortal.isPending} onClick={() => { setMsg(null); goPortal.mutate(); }}>Gerenciar assinatura</button>}
+              <button type="button" className={btn} disabled={check.isPending} onClick={() => { setMsg(null); check.mutate(); }}>Conferir com a Stripe</button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <p className="text-muted-foreground">Somente o dono assina ou altera a assinatura.</p>
+              <button type="button" className={btn} disabled={check.isPending} onClick={() => { setMsg(null); check.mutate(); }}>Conferir com a Stripe</button>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
