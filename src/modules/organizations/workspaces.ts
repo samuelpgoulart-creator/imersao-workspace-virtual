@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import type { OrganizationRole } from "@/domain/types";
+import type { AvatarAppearance, OrganizationRole } from "@/domain/types";
+import { resolveAppearance } from "@/components/office/appearances";
 import { supabase } from "@/integrations/supabase/client";
 
 /** Client hint only: the backend re-validates membership on every read (RLS + get_workspace_context). */
@@ -64,6 +65,7 @@ export interface Member {
   role: OrganizationRole;
   displayName: string;
   appearanceKey: string;
+  appearance?: AvatarAppearance;
 }
 
 export const membersQuery = (workspaceId: string) =>
@@ -74,7 +76,7 @@ export const membersQuery = (workspaceId: string) =>
       if (error) throw error;
       const ids = (ms ?? []).map((m) => m.user_id);
       const { data: ps, error: pe } = ids.length
-        ? await supabase.from("profiles").select("id, display_name, appearance_key").in("id", ids)
+        ? await supabase.from("profiles").select("id, display_name, appearance_key, avatar_config").in("id", ids)
         : { data: [], error: null };
       if (pe) throw pe;
       const byId = new Map((ps ?? []).map((p) => [p.id, p]));
@@ -84,6 +86,7 @@ export const membersQuery = (workspaceId: string) =>
         role: m.role as OrganizationRole,
         displayName: byId.get(m.user_id)?.display_name ?? "Pessoa",
         appearanceKey: byId.get(m.user_id)?.appearance_key ?? "terracota",
+        appearance: resolveAppearance(byId.get(m.user_id)?.appearance_key ?? "terracota", byId.get(m.user_id)?.avatar_config),
       }));
     },
   });

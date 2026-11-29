@@ -10,7 +10,9 @@ import { officeScene } from "@/modules/spaces/office-v1";
 import type { SceneLayout } from "@/modules/spaces/scene-layout";
 import { sceneMaterials } from "@/scene/tokens";
 
-import { appearancePresets } from "./appearances";
+import { resolveAppearance } from "./appearances";
+import { AvatarFigure } from "./AvatarFigure";
+import type { AvatarAppearance } from "@/domain/types";
 import { avatarState, readMoveInput } from "./avatar-state";
 import { remoteLabelEls, remotes } from "./remote-state";
 import { getOfficeState, setOfficeState, useOffice } from "./store";
@@ -25,8 +27,6 @@ const WALL_HEIGHT = 1.1;
 
 /** One shared unit box for every wall, desk and pedestal (scaled per mesh). */
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
-const avatarBody = new THREE.CapsuleGeometry(0.3, 0.6, 4, 8);
-const avatarHead = new THREE.SphereGeometry(0.22, 12, 8);
 const pedestal = new THREE.CylinderGeometry(0.3, 0.38, 0.9, 6);
 const ringGeo = new THREE.RingGeometry(0.55, 0.7, 24);
 const screenGeo = new THREE.BoxGeometry(0.55, 0.38, 0.05);
@@ -193,8 +193,7 @@ function Stations() {
 
 function Avatar() {
   const profile = useOffice((s) => s.profile);
-  const body = useMaterial(profile?.appearance.bodyColor ?? sceneMaterials.avatarDefault);
-  const accent = useMaterial(profile?.appearance.accentColor ?? sceneMaterials.avatarAccent);
+
   const ref = useRef<THREE.Group>(null);
   useFrame(() => {
     const g = ref.current;
@@ -204,17 +203,12 @@ function Avatar() {
   });
   return (
     <group ref={ref}>
-      <mesh geometry={avatarBody} material={body} position={[0, 0.6, 0]} castShadow />
-      <mesh geometry={avatarHead} material={accent} position={[0, 1.32, 0]} castShadow />
-      <mesh geometry={unitBox} material={accent} position={[0, 0.75, 0.28]} scale={[0.18, 0.12, 0.08]} />
+      <AvatarFigure appearance={profile?.appearance ?? resolveAppearance("terracota")} />
     </group>
   );
 }
 
-function RemoteAvatar({ userId, appearanceKey }: { userId: string; appearanceKey: string }) {
-  const preset = appearancePresets.find((p) => p.key === appearanceKey) ?? appearancePresets[0];
-  const body = useMaterial(preset?.appearance.bodyColor ?? sceneMaterials.avatarDefault);
-  const accent = useMaterial(preset?.appearance.accentColor ?? sceneMaterials.avatarAccent);
+function RemoteAvatar({ userId, appearance }: { userId: string; appearance: AvatarAppearance }) {
   const ref = useRef<THREE.Group>(null);
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
@@ -244,8 +238,7 @@ function RemoteAvatar({ userId, appearanceKey }: { userId: string; appearanceKey
   });
   return (
     <group ref={ref} visible={false}>
-      <mesh geometry={avatarBody} material={body} position={[0, 0.6, 0]} castShadow />
-      <mesh geometry={avatarHead} material={accent} position={[0, 1.32, 0]} castShadow />
+      <AvatarFigure appearance={appearance} />
     </group>
   );
 }
@@ -257,7 +250,7 @@ function RemoteAvatars() {
       {online
         .filter((p) => !p.isSelf)
         .map((p) => (
-          <RemoteAvatar key={p.userId} userId={p.userId} appearanceKey={p.appearanceKey} />
+          <RemoteAvatar key={p.userId} userId={p.userId} appearance={p.appearance ?? resolveAppearance(p.appearanceKey)} />
         ))}
     </group>
   );

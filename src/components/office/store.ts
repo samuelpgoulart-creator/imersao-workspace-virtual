@@ -11,6 +11,7 @@ export interface LocalProfile {
   displayName: string;
   appearanceKey: string;
   appearance: AvatarAppearance;
+  revision?: string;
 }
 
 export type ConnectionState = "connecting" | "online" | "reconnecting" | "offline";
@@ -20,6 +21,7 @@ export interface OnlinePerson {
   displayName: string;
   appearanceKey: string;
   status: PresenceStatus;
+  appearance?: AvatarAppearance;
   tabs: number;
   isSelf: boolean;
 }

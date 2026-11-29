@@ -3,7 +3,7 @@ import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from "
 import { officeV1 } from "@/modules/spaces/office-v1";
 import { teachingRoomDescriptions, teachingScene, teachingV1 } from "@/modules/spaces/teaching-v1";
 
-import { appearancePresets } from "../office/appearances";
+import { resolveAppearance } from "../office/appearances";
 import { MOVE_KEYS, avatarState } from "../office/avatar-state";
 import { hydrateOfficeState, setOfficeState, useOffice } from "../office/store";
 
@@ -33,7 +33,7 @@ const stationHint: Record<string, string> = {
 };
 
 /** 3D teaching template reusing the office engine; every action also exists in the DOM below it. */
-export function TeachingCampus({ displayName, appearanceKey }: { displayName: string; appearanceKey: string }) {
+export function TeachingCampus({ displayName, appearanceKey, avatarConfig }: { displayName: string; appearanceKey: string; avatarConfig?: unknown }) {
   const [webgl, setWebgl] = useState<boolean | null>(null);
   const [enabled, setEnabled] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -43,8 +43,7 @@ export function TeachingCampus({ displayName, appearanceKey }: { displayName: st
 
   useEffect(() => {
     hydrateOfficeState();
-    const preset = appearancePresets.find((p) => p.key === appearanceKey) ?? appearancePresets[0]!;
-    setOfficeState({ profile: { displayName, appearanceKey: preset.key, appearance: preset.appearance }, openStation: null, online: [] });
+    setOfficeState({ profile: { displayName, appearanceKey, appearance: resolveAppearance(appearanceKey, avatarConfig) }, openStation: null, online: [] });
     avatarState.position = { ...teachingV1.entryPoints[0]! };
     try {
       const c = document.createElement("canvas");
@@ -73,7 +72,7 @@ export function TeachingCampus({ displayName, appearanceKey }: { displayName: st
       avatarState.position = { ...officeV1.entryPoints[0]! };
       setOfficeState({ openStation: null, currentRoom: null, nearbyStation: null, sceneReady: false });
     };
-  }, [displayName, appearanceKey]);
+  }, [displayName, appearanceKey, avatarConfig]);
 
   const roomName = teachingV1.rooms.find((r) => r.key === room)?.name ?? "Corredor";
   const show = webgl === true && enabled && !failed;

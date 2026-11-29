@@ -57,7 +57,7 @@ export function TeachingApp() {
   const profile = useQuery({
     queryKey: ["profile", userId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("profiles").select("display_name, appearance_key").eq("id", userId).single();
+      const { data, error } = await supabase.from("profiles").select("display_name, appearance_key, avatar_config").eq("id", userId).single();
       if (error) throw error;
       return data;
     },
@@ -76,7 +76,7 @@ export function TeachingApp() {
   return <TeachingShell ctx={ctx.data} userId={userId} profile={profile.data} />;
 }
 
-function TeachingShell({ ctx, userId, profile }: { ctx: WorkspaceContext; userId: string; profile: { display_name: string; appearance_key: string } }) {
+function TeachingShell({ ctx, userId, profile }: { ctx: WorkspaceContext; userId: string; profile: { display_name: string; appearance_key: string; avatar_config: unknown } }) {
   const isAdmin = ctx.role === "owner" || ctx.role === "admin";
   const members = useQuery(membersQuery(ctx.workspaceId));
   const [classId, setClassId] = useState<string | null>(null);
@@ -119,7 +119,7 @@ function TeachingShell({ ctx, userId, profile }: { ctx: WorkspaceContext; userId
       </header>
       <main className="mx-auto grid max-w-6xl gap-4 px-4 py-6">
         <h1 className="text-2xl">Ensino</h1>
-        <TeachingCampus displayName={profile.display_name} appearanceKey={profile.appearance_key} />
+        <TeachingCampus displayName={profile.display_name} appearanceKey={profile.appearance_key} avatarConfig={profile.avatar_config} />
 
         {isAdmin && <AdminStructure ctx={ctx} classes={classes.data ?? []} members={members.data ?? []} />}
 

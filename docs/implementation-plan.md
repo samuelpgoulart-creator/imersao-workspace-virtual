@@ -63,3 +63,7 @@ Implementada exclusivamente a planta básica aprovada, ativada por ID explícito
 48 postos visuais em sete setores, Projetos em 4×4, P&D único próximo ao maker; recepção, salas de Samuel/Gabriel, reunião 6 e expansão identificada com acabamento básico.
 Modo Direto usa a mesma planta, atualiza chegada/área/estação sem Canvas; suspende e retoma 3D, sem iniciar mídia. Correção: perda de contexto na desmontagem intencional não é tratada como falha.
 Sem migrations, SDKs, preços, permissões, novas salas autorizadas ou publicação. Evidências, arquivos e roteiro de cinco minutos em docs/p1-delivery.md. P2/P3 exigem autorização própria.
+
+## P2 — Edição do próprio avatar (29/11/2026)
+Implementado catálogo enxuto, prévia DOM, Salvar/Cancelar/Restaurar, preservação das seis paletas e peças leves compartilhadas no motor. Editor não desmonta escritório/chamada. Perfil versionado salvo por RPC com auth.uid() e catálogo validado no servidor; atualização por revisão na Presence e releitura autorizada, com recuperação periódica/reconexão.
+48 testes passaram; salvar/cancelar/persistência/rejeições reais e duas abas da mesma conta verificados. Segunda pessoa e chamada ativa permanecem pendentes, sem novo membro em Imersão Teste. Três migrations aditivas/restritivas, nenhuma nova tabela/SDK. Ver docs/p2-delivery.md. P3 não iniciado; sem publicação.

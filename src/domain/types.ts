@@ -96,6 +96,17 @@ export type PresenceStatus = "available" | "focused" | "away";
 export interface AvatarAppearance {
   bodyColor: string;
   accentColor: string;
+  config?: AvatarConfig;
+}
+
+export interface AvatarConfig {
+  version: 1;
+  palette: "terracota" | "oceano" | "floresta" | "ameixa" | "areia" | "grafite";
+  skin: "light" | "medium" | "tan" | "deep";
+  hair: "none" | "short" | "bob" | "bun";
+  hairColor: "black" | "brown" | "blond" | "red";
+  outfit: "shirt" | "jacket";
+  accessory: "none" | "glasses";
 }
 
 interface ParticipantBase {

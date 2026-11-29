@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouteContext } from "@tanstack/react-router";
-import { Component, Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Component, Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import { Focus, Map, Minus, Plus, PanelsTopLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -18,7 +18,9 @@ import {
   type WorkspaceContext,
 } from "@/modules/organizations/workspaces";
 
-import { appearancePresets, defaultAppearanceKey } from "./appearances";
+import { resolveAppearance } from "./appearances";
+import { AvatarEditor } from "./AvatarEditor";
+import { compactAvatarName } from "@/modules/identity/avatar";
 import { MOVE_KEYS, avatarState } from "./avatar-state";
 import { activeOfficeLayout, arriveAt, officeLayouts, selectOfficeLayout, type OfficeLayoutKey } from "./layout-state";
 import { installOfficeDebug } from "./debug";
@@ -34,8 +36,6 @@ const OfficeScene = lazy(() => import("./OfficeScene"));
 
 const btn =
   "inline-flex items-center justify-center rounded-md border border-border bg-secondary px-3 py-1.5 text-sm font-medium text-secondary-foreground transition-colors hover:border-primary disabled:opacity-50";
-const btnPrimary =
-  "inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90";
 const field = "rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground";
 
 function hasWebGL(): boolean {
@@ -99,17 +99,17 @@ export function OfficeApp() {
   const ctx = useQuery({ ...workspaceContextQuery(activeId ?? "none"), enabled: Boolean(activeId), refetchInterval: 60_000 });
   const profileQ = useQuery({
     queryKey: ["profile", userId],
+    refetchInterval: 30_000,
     queryFn: async () => {
-      const { data, error } = await supabase.from("profiles").select("display_name, appearance_key").eq("id", userId).single();
+      const { data, error } = await supabase.from("profiles").select("display_name, appearance_key, avatar_config, updated_at").eq("id", userId).single();
       if (error) throw error;
       return data;
     },
   });
   useEffect(() => {
     if (!profileQ.data) return;
-    const preset = appearancePresets.find((p) => p.key === profileQ.data.appearance_key) ?? appearancePresets[0];
-    if (!preset) return;
-    setOfficeState({ profile: { displayName: profileQ.data.display_name, appearanceKey: preset.key, appearance: preset.appearance } });
+    const row = profileQ.data;
+    setOfficeState({ profile: { displayName: row.display_name, appearanceKey: row.appearance_key, appearance: resolveAppearance(row.appearance_key, row.avatar_config), revision: row.updated_at } });
   }, [profileQ.data]);
 
   if (!activeId || ctx.isError) {
@@ -160,116 +160,33 @@ function Header({ children, ctx }: { children?: ReactNode; ctx?: WorkspaceContex
   );
 }
 
-function EntryForm({ userId }: { userId: string }) {
-  const qc = useQueryClient();
-  const current = useOffice((s) => s.profile);
-  const [saving, setSaving] = useState(false);
-  const [name, setName] = useState(current?.displayName ?? "");
-  const [appearanceKey, setAppearanceKey] = useState(current?.appearanceKey ?? defaultAppearanceKey);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    const displayName = name.trim();
-    if (displayName.length < 1 || displayName.length > 40) {
-      setError("Informe um nome com 1 a 40 caracteres.");
-      return;
-    }
-    const preset = appearancePresets.find((p) => p.key === appearanceKey) ?? appearancePresets[0];
-    if (!preset) return;
-    setSaving(true);
-    const { error: err } = await supabase.from("profiles").update({ display_name: displayName, appearance_key: preset.key }).eq("id", userId);
-    setSaving(false);
-    if (err) {
-      setError(friendlyError(err));
-      return;
-    }
-    void qc.invalidateQueries({ queryKey: ["members"] });
-    void qc.invalidateQueries({ queryKey: ["profile", userId] });
-    setOfficeState({
-      profile: { displayName, appearanceKey: preset.key, appearance: preset.appearance },
-      recenterTick: getOfficeState().recenterTick + 1,
-    });
-  }
-
-  return (
-    <div className="flex min-h-screen flex-col">
-      <Header />
-      <main className="mx-auto w-full max-w-xl flex-1 px-6 py-12">
-        <h1 className="text-3xl">{current ? "Editar avatar" : "Entrar no escritório"}</h1>
-        <p className="mt-2 text-muted-foreground">
-          Seu nome e aparência ficam salvos na sua conta e aparecem para as pessoas da sua organização.
-        </p>
-        <form onSubmit={submit} className="mt-8 space-y-6" noValidate>
-          <div>
-            <label htmlFor="display-name" className="block font-medium">
-              Seu nome
-            </label>
-            <input
-              id="display-name"
-              className={`${field} mt-2 w-full`}
-              value={name}
-              maxLength={40}
-              autoComplete="nickname"
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "name-error" : undefined}
-              onChange={(e) => setName(e.target.value)}
-              autoFocus
-            />
-            {error && (
-              <p id="name-error" className="mt-2 text-sm text-primary">
-                {error}
-              </p>
-            )}
-          </div>
-          <fieldset>
-            <legend className="font-medium">Aparência</legend>
-            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {appearancePresets.map((p) => (
-                <label
-                  key={p.key}
-                  className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 ${appearanceKey === p.key ? "border-primary" : "border-border"}`}
-                >
-                  <input type="radio" name="appearance" value={p.key} checked={appearanceKey === p.key} onChange={() => setAppearanceKey(p.key)} className="accent-primary" />
-                  <span aria-hidden="true" className="size-4 shrink-0 rounded-full border border-border" style={{ backgroundColor: p.appearance.bodyColor }} />
-                  <span>{p.label}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <div className="flex gap-3">
-            <button type="submit" className={btnPrimary} disabled={saving}>
-              {current ? "Salvar" : "Entrar no escritório"}
-            </button>
-            {current && (
-              <button type="button" className={btn} onClick={() => setOfficeState({ profile: { ...current } })}>
-                Cancelar
-              </button>
-            )}
-          </div>
-        </form>
-      </main>
-    </div>
-  );
-}
-
 function OfficeShell({ ctx, userId }: { ctx: WorkspaceContext; userId: string }) {
   const qc = useQueryClient();
-  const members = useQuery(membersQuery(ctx.workspaceId));
+  const members = useQuery({ ...membersQuery(ctx.workspaceId), refetchInterval: 30_000 });
   const lastUnknownRefetch = useRef(0);
+  const lastProfileRefetch = useRef(0);
   useOfficeRealtime({
     workspaceId: ctx.workspaceId,
     userId,
     members: members.data,
+    onProfileChange: () => {
+      if (Date.now() - lastProfileRefetch.current < 2000) return;
+      lastProfileRefetch.current = Date.now();
+      void qc.invalidateQueries({ queryKey: ["members", ctx.workspaceId] });
+      void qc.invalidateQueries({ queryKey: ["profile", userId] });
+    },
     onUnknownMember: () => {
       const now = Date.now();
       if (now - lastUnknownRefetch.current < 10_000) return;
       lastUnknownRefetch.current = now;
       void qc.invalidateQueries({ queryKey: ["members", ctx.workspaceId] });
     },
-    onReconnect: () => void qc.invalidateQueries({ queryKey: ["workspace-context", ctx.workspaceId] }),
+    onReconnect: () => { void qc.invalidateQueries({ queryKey: ["workspace-context", ctx.workspaceId] }); void qc.invalidateQueries({ queryKey: ["profile", userId] }); void qc.invalidateQueries({ queryKey: ["members", ctx.workspaceId] }); },
   });
   const [editing, setEditing] = useState(false);
+  const editingRef = useRef(false);
+  editingRef.current = editing;
+  useEffect(() => { if (editing) avatarState.keys.clear(); }, [editing]);
   const [webgl, setWebgl] = useState<boolean | null>(null);
   const [sceneEnabled, setSceneEnabled] = useState(true);
   const layoutKey = useOffice((s) => s.layoutKey);
@@ -312,7 +229,7 @@ function OfficeShell({ ctx, userId }: { ctx: WorkspaceContext; userId: string })
   // Keyboard: movement + shortcuts, never while typing.
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (editingRef.current || isTypingTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       const s = getOfficeState();
       if (e.key === "Escape" && s.openStation) {
         closeStation();
@@ -380,15 +297,13 @@ function OfficeShell({ ctx, userId }: { ctx: WorkspaceContext; userId: string })
     setOfficeState({ zoom: ZOOM_DEFAULT, overview: false, recenterTick: s.recenterTick + 1 });
   }
 
-  if (editing) {
-    return <EditAvatar userId={userId} onDone={() => setEditing(false)} />;
-  }
 
   const showScene = webgl === true && sceneEnabled && !sceneError;
   showSceneRef.current = showScene && pageVisible;
 
   return (
     <div className="flex h-dvh flex-col">
+      {editing && <AvatarEditor userId={userId} onClose={() => setEditing(false)} />}
       <Header ctx={ctx}>
         <Link to="/organizacoes" className="hidden shrink-0 items-center justify-center rounded-md border border-border bg-secondary px-3 py-1.5 text-sm font-medium text-secondary-foreground sm:inline-flex">
           Organizações
@@ -477,7 +392,7 @@ function AvatarLabel() {
       aria-hidden="true"
       className="pointer-events-none absolute left-0 top-0 max-w-[calc(100%-8px)] truncate rounded-md bg-background/90 px-2 py-1 text-xs font-medium text-foreground"
     >
-      {profile?.displayName} · {presenceStatusLabel[status]}
+      {compactAvatarName(profile?.displayName ?? "Pessoa")} · {presenceStatusLabel[status]}
     </div>
   );
 }
@@ -499,7 +414,7 @@ function RemoteLabels() {
             style={{ display: "none" }}
             className="pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded-md bg-background/90 px-2 py-1 text-xs font-medium text-foreground"
           >
-            {p.displayName} · {presenceStatusLabel[p.status]}
+            {compactAvatarName(p.displayName)} · {presenceStatusLabel[p.status]}
           </div>
         ))}
     </>
@@ -575,6 +490,7 @@ function Toolbar({
         <Button variant="outline" size="icon" title="Enquadrar planta (M)" aria-label="Enquadrar planta" onClick={() => setOfficeState({ overview: true, recenterTick: getOfficeState().recenterTick + 1 })}><Map /></Button>
       </div>
       {showSceneToggle && <Button variant="outline" size="sm" aria-pressed={!sceneEnabled} onClick={onToggleScene}><PanelsTopLeft />{sceneEnabled ? "Modo Direto · suspender 3D" : "Ativar 3D"}</Button>}
+      <Button variant="outline" size="sm" className="sm:hidden" onClick={onEdit}>Editar avatar</Button>
       <details className="relative">
         <summary className={`${btn} cursor-pointer list-none`}>Preferências</summary>
         <div className="absolute left-0 z-30 mt-2 w-64 space-y-3 rounded-md border border-border bg-popover p-3 shadow-lg">
@@ -779,13 +695,4 @@ function StationPanel({ stationKey, onClose, agent }: { stationKey: string; onCl
       {stationKey === "agent-projects" && agent}
     </section>
   );
-}
-
-function EditAvatar({ onDone, userId }: { onDone: () => void; userId: string }) {
-  const profile = useOffice((s) => s.profile);
-  const first = useRef(profile);
-  useEffect(() => {
-    if (profile !== first.current) onDone();
-  }, [profile, onDone]);
-  return <EntryForm userId={userId} />;
 }

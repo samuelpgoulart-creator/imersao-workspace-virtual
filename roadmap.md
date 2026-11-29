@@ -4,3 +4,11 @@
 - [x] Contagens/caminhos testados; navegação autenticada, suspensão/retomada e telas verificadas. Mídia ativa/hardware real permanecem validações externas, descritas na entrega.
 - [x] Arquivos, evidências, pendências e roteiro individual de cinco minutos em docs/p1-delivery.md.
 - [x] Imersão Teste configurada por ID explícito, sem criar/renomear nem migrar.
+
+# P2 — Edição do próprio avatar
+- [x] Catálogo enxuto compatível, prévia DOM e peças 3D compartilhadas.
+- [x] Perfil salvo no servidor com autoria/opções validadas; atualização por revisão e releitura autorizada.
+- [x] Edição em painel sem desmontar chamada; Salvar/Cancelar/Restaurar padrão.
+- [x] 48 testes, navegador autenticado, duas abas/reload e negativas reais; limites documentados.
+- [x] Resultados/arquivos/roteiro em docs/p2-delivery.md; sem P3/publicação.
+- [ ] Validação com segundo usuário: bloqueada pela ausência de segundo membro autorizado em Imersão Teste; roteiro documentado, sem criar acesso.

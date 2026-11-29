@@ -27,6 +27,7 @@ export const presenceMetaSchema = z.object({
   user_id: z.string().uuid(),
   session_id: z.string().regex(/^[a-z0-9]{8,32}$/),
   status: presenceStatusSchema,
+  profile_revision: z.string().max(40).optional(),
 });
 export type PresenceMeta = z.infer<typeof presenceMetaSchema>;
 

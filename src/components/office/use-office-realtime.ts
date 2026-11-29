@@ -26,6 +26,7 @@ export function useOfficeRealtime(opts: {
   members: Member[] | undefined;
   onUnknownMember: () => void;
   onReconnect: () => void;
+  onProfileChange: () => void;
 }) {
   const { workspaceId, userId } = opts;
   const membersRef = useRef<Map<string, Member>>(new Map());
@@ -35,9 +36,12 @@ export function useOfficeRealtime(opts: {
   const metaRef = useRef<PresenceMeta | null>(null);
   const forceSendRef = useRef(true);
   const status = useOffice((s) => s.status);
+  const revision = useOffice((s) => s.profile?.revision);
+  const recomputeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     membersRef.current = new Map((opts.members ?? []).map((m) => [m.userId, m]));
+    recomputeRef.current?.();
   }, [opts.members]);
 
   useEffect(() => {
@@ -46,9 +50,11 @@ export function useOfficeRealtime(opts: {
     const sessionId = randomSessionId();
     const seq = new Map<string, number>();
     const presenceBySession = new Map<string, PresenceMeta>();
+    const revisions = new Map<string, string>();
     let mySeq = 0;
     let last: { x: number; z: number; h: number; at: number } | null = null;
-    metaRef.current = { user_id: userId, session_id: sessionId, status: getOfficeState().status };
+    const initialRevision = getOfficeState().profile?.revision;
+    metaRef.current = { user_id: userId, session_id: sessionId, status: getOfficeState().status, ...(initialRevision ? { profile_revision: initialRevision } : {}) };
     setOfficeState({ connection: "connecting", online: [] });
 
     const recompute = (state: Record<string, unknown[]>) => {
@@ -64,21 +70,28 @@ export function useOfficeRealtime(opts: {
             unknown = true;
             continue;
           }
+          if (m.profile_revision && revisions.get(m.user_id) !== m.profile_revision) {
+            const previous = revisions.get(m.user_id);
+            revisions.set(m.user_id, m.profile_revision);
+            if (previous !== undefined) cbRef.current.onProfileChange();
+          }
           presenceBySession.set(m.session_id, m);
           const prev = byUser.get(m.user_id);
           byUser.set(m.user_id, { status: prev?.status ?? m.status, tabs: (prev?.tabs ?? 0) + 1 });
         }
       }
       if (unknown) cbRef.current.onUnknownMember();
-      const online: OnlinePerson[] = [...byUser.entries()].map(([uid, v]) => {
-        const member = membersRef.current.get(uid)!;
-        return { userId: uid, displayName: member.displayName, appearanceKey: member.appearanceKey, status: v.status, tabs: v.tabs, isSelf: uid === userId };
+      const online: OnlinePerson[] = [...byUser.entries()].flatMap(([uid, v]) => {
+        const member = membersRef.current.get(uid);
+        if (!member) return [];
+        return [{ userId: uid, displayName: member.displayName, appearanceKey: member.appearanceKey, ...(member.appearance ? { appearance: member.appearance } : {}), status: v.status, tabs: v.tabs, isSelf: uid === userId }];
       });
       online.sort((a, b) => Number(b.isSelf) - Number(a.isSelf) || a.displayName.localeCompare(b.displayName, "pt-BR"));
       for (const uid of [...remotes.keys()]) if (!byUser.has(uid)) remotes.delete(uid);
       forceSendRef.current = true; // newcomers need our current position
       setOfficeState({ online });
     };
+    recomputeRef.current = () => { const ch = channelRef.current; if (ch) recompute(ch.presenceState() as Record<string, unknown[]>); };
 
     void (async () => {
       await supabase.realtime.setAuth();
@@ -129,6 +142,7 @@ export function useOfficeRealtime(opts: {
 
     return () => {
       cancelled = true;
+      recomputeRef.current = null;
       window.clearInterval(timer);
       window.removeEventListener("offline", offline);
       const ch = channelRef.current;
@@ -142,8 +156,8 @@ export function useOfficeRealtime(opts: {
   // Status change: re-track presence on the same channel.
   useEffect(() => {
     if (!metaRef.current) return;
-    metaRef.current = { ...metaRef.current, status };
+    metaRef.current = { ...metaRef.current, status, ...(revision ? { profile_revision: revision } : {}) };
     const ch = channelRef.current;
     if (ch && getOfficeState().connection === "online") void ch.track(metaRef.current);
-  }, [status]);
+  }, [status, revision]);
 }

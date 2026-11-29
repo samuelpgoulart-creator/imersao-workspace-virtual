@@ -22,6 +22,9 @@ export const sceneMaterials = {
   labelBackground: "#20272b",
   labelText: "#ffffff",
   floorGrid: "#ffffff",
+  avatarSkin: { light: "#f2d3b3", medium: "#c99572", tan: "#986346", deep: "#593c30" },
+  avatarHair: { black: "#202024", brown: "#69432e", blond: "#d5b770", red: "#a94e37" },
+  glasses: "#252730",
   zones: {
     reception: "#c9b79c",
     operations: "#8fa3b8",

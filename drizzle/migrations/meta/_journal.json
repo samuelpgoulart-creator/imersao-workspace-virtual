@@ -64,6 +64,27 @@
       "when": 1795958743695,
       "tag": "0008_stripe_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795969807878,
+      "tag": "0009_p2_own_avatar",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795969972719,
+      "tag": "0010_p2_avatar_validation_null_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795970140987,
+      "tag": "0011_p2_legacy_profile_guard",
+      "breakpoints": true
     }
   ]
 }

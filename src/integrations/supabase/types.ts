@@ -1145,6 +1145,7 @@ export type Database = {
       profiles: {
         Row: {
           appearance_key: string
+          avatar_config: Json | null
           created_at: string
           display_name: string
           id: string
@@ -1152,6 +1153,7 @@ export type Database = {
         }
         Insert: {
           appearance_key?: string
+          avatar_config?: Json | null
           created_at?: string
           display_name: string
           id: string
@@ -1159,6 +1161,7 @@ export type Database = {
         }
         Update: {
           appearance_key?: string
+          avatar_config?: Json | null
           created_at?: string
           display_name?: string
           id?: string
@@ -1703,6 +1706,10 @@ export type Database = {
         Args: { _invitation_id: string }
         Returns: undefined
       }
+      save_my_avatar: {
+        Args: { _config: Json; _display_name: string }
+        Returns: Json
+      }
       send_lesson_message: {
         Args: {
           _body: string
@@ -1808,6 +1815,7 @@ export type Database = {
         Args: { _accent: string; _display_name: string; _ws: string }
         Returns: undefined
       }
+      validate_avatar_config: { Args: { _config: Json }; Returns: boolean }
       vote_lesson_poll: {
         Args: { _option: number; _poll: string }
         Returns: undefined

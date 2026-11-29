@@ -1,4 +1,5 @@
 import type { AvatarAppearance } from "@/domain/types";
+import { avatarConfigSchema, normalizeAvatarConfig } from "@/modules/identity/avatar";
 
 /** Avatar appearance presets: scene colors (not UI brand tokens), each with a text label. */
 export const appearancePresets: readonly { key: string; label: string; appearance: AvatarAppearance }[] = [
@@ -11,3 +12,12 @@ export const appearancePresets: readonly { key: string; label: string; appearanc
 ];
 
 export const defaultAppearanceKey = "terracota";
+
+export function resolveAppearance(key: string, raw?: unknown): AvatarAppearance {
+  const preset = appearancePresets.find((p) => p.key === key) ?? appearancePresets[0];
+  const config = normalizeAvatarConfig(raw, key);
+  const chosen = appearancePresets.find((p) => p.key === config.palette) ?? preset;
+  const base = chosen?.appearance ?? { bodyColor: "#c8664a", accentColor: "#f2d3b3" };
+  // Old records retain their exact two-color silhouette until explicitly saved.
+  return avatarConfigSchema.safeParse(raw).success ? { ...base, config } : { ...(preset?.appearance ?? base) };
+}
