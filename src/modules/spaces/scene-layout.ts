@@ -8,4 +8,8 @@ export interface SceneLayout {
   walls: readonly Rect[];
   furniture: readonly { key: string; kind: FurnitureKind; rect: Rect; height: number }[];
   plants: readonly (readonly [number, number])[];
+  /** Visual only: desks/seats never grant membership or media capacity. */
+  desks?: readonly { key: string; sectorKey: string; number: number; group: number; position: { x: number; z: number }; arrival: { x: number; z: number } }[];
+  seats?: readonly { x: number; z: number }[];
+  label?: string;
 }

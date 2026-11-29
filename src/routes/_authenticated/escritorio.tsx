@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { OfficeApp } from "@/components/office/OfficeApp";
 
 export const Route = createFileRoute("/_authenticated/escritorio")({
+  ssr: false,
   head: () => ({
     meta: [
       { title: "Escritório · Imersão Workspace" },

@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { AvatarAppearance, PresenceStatus } from "@/domain/types";
 
 export type Quality = "high" | "low";
-export const ZOOM_MIN = 18;
+export const ZOOM_MIN = 4;
 export const ZOOM_MAX = 90;
 export const ZOOM_DEFAULT = 42;
 
@@ -25,6 +25,8 @@ export interface OnlinePerson {
 }
 
 export interface OfficeState {
+  layoutKey: "office-v1" | "imersao-hq-v1";
+  overview: boolean;
   connection: ConnectionState;
   online: OnlinePerson[];
   profile: LocalProfile | null;
@@ -47,6 +49,8 @@ const STORAGE_KEY = "imersao-workspace:office-prefs:v2";
 type Persisted = Pick<OfficeState, "status" | "reducedMotion" | "quality" | "showPerf">;
 
 let state: OfficeState = {
+  layoutKey: "office-v1",
+  overview: false,
   connection: "connecting",
   online: [],
   profile: null,

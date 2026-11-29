@@ -1,11 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { Component, Suspense, lazy, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Focus, Map, Minus, Plus, PanelsTopLeft } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 import { agentConnectionLabel, presenceStatusLabel } from "@/domain/labels";
 import type { PresenceStatus } from "@/domain/types";
 import { supabase } from "@/integrations/supabase/client";
 import { friendlyError } from "@/lib/errors";
+import { defaultOfficeLayoutKey } from "@/modules/spaces/office-configuration";
 import {
   getActiveWorkspaceId,
   membersQuery,
@@ -14,11 +17,11 @@ import {
   workspaceContextQuery,
   type WorkspaceContext,
 } from "@/modules/organizations/workspaces";
-import { isBlocked } from "@/modules/spaces/navigation";
-import { officeV1, roomDescriptions } from "@/modules/spaces/office-v1";
 
 import { appearancePresets, defaultAppearanceKey } from "./appearances";
 import { MOVE_KEYS, avatarState } from "./avatar-state";
+import { activeOfficeLayout, arriveAt, officeLayouts, selectOfficeLayout, type OfficeLayoutKey } from "./layout-state";
+import { installOfficeDebug } from "./debug";
 import { CallPanel } from "./CallPanel";
 import { ProjectsAgentPanel } from "./ProjectsAgentPanel";
 import { OfficeChat } from "./OfficeChat";
@@ -50,17 +53,16 @@ function isTypingTarget(t: EventTarget | null): boolean {
 }
 
 function stationLabel(key: string) {
-  return officeV1.workstations.find((w) => w.key === key)?.label ?? key;
+  return activeOfficeLayout().scene.layout.workstations.find((w) => w.key === key)?.label ?? key;
 }
 function roomName(key: string | null) {
-  return officeV1.rooms.find((r) => r.key === key)?.name ?? "Corredor";
+  return activeOfficeLayout().scene.layout.rooms.find((r) => r.key === key)?.name ?? "Corredor";
 }
 
 function teleportToRoom(key: string) {
-  const room = officeV1.rooms.find((r) => r.key === key);
+  const room = activeOfficeLayout().scene.layout.rooms.find((r) => r.key === key);
   if (!room) return;
-  avatarState.position = { ...room.spawn };
-  setOfficeState({ currentRoom: key, recenterTick: getOfficeState().recenterTick + 1 });
+  arriveAt(room.spawn);
 }
 
 class SceneBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
@@ -105,7 +107,8 @@ export function OfficeApp() {
   });
   useEffect(() => {
     if (!profileQ.data) return;
-    const preset = appearancePresets.find((p) => p.key === profileQ.data.appearance_key) ?? appearancePresets[0]!;
+    const preset = appearancePresets.find((p) => p.key === profileQ.data.appearance_key) ?? appearancePresets[0];
+    if (!preset) return;
     setOfficeState({ profile: { displayName: profileQ.data.display_name, appearanceKey: preset.key, appearance: preset.appearance } });
   }, [profileQ.data]);
 
@@ -172,7 +175,8 @@ function EntryForm({ userId }: { userId: string }) {
       setError("Informe um nome com 1 a 40 caracteres.");
       return;
     }
-    const preset = appearancePresets.find((p) => p.key === appearanceKey) ?? appearancePresets[0]!;
+    const preset = appearancePresets.find((p) => p.key === appearanceKey) ?? appearancePresets[0];
+    if (!preset) return;
     setSaving(true);
     const { error: err } = await supabase.from("profiles").update({ display_name: displayName, appearance_key: preset.key }).eq("id", userId);
     setSaving(false);
@@ -268,6 +272,10 @@ function OfficeShell({ ctx, userId }: { ctx: WorkspaceContext; userId: string })
   const [editing, setEditing] = useState(false);
   const [webgl, setWebgl] = useState<boolean | null>(null);
   const [sceneEnabled, setSceneEnabled] = useState(true);
+  const layoutKey = useOffice((s) => s.layoutKey);
+  const selectedLayout = officeLayouts[layoutKey];
+  const showSceneRef = useRef(false);
+  const [pageVisible, setPageVisible] = useState(true);
   const [sceneError, setSceneError] = useState<null | "crash" | "context">(null);
   const [sceneKey, setSceneKey] = useState(0);
   const sceneReady = useOffice((s) => s.sceneReady);
@@ -276,6 +284,30 @@ function OfficeShell({ ctx, userId }: { ctx: WorkspaceContext; userId: string })
   const openerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => setWebgl(hasWebGL()), []);
+  useEffect(() => installOfficeDebug(() => showSceneRef.current), []);
+  useEffect(() => {
+    // A local choice is scoped to the validated workspace; it never changes organization data.
+    let key: OfficeLayoutKey = defaultOfficeLayoutKey(ctx.workspaceId);
+    try {
+      const saved = window.localStorage.getItem(`imersao:office-layout:${ctx.workspaceId}`);
+      if (saved === "imersao-hq-v1" || saved === "office-v1") key = saved;
+    } catch { /* Local storage unavailable: keep the existing office. */ }
+    selectOfficeLayout(key);
+    return () => avatarState.keys.clear();
+  }, [ctx.workspaceId]);
+  useEffect(() => {
+    const visibility = () => {
+      setPageVisible(!document.hidden);
+      avatarState.keys.clear();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    return () => document.removeEventListener("visibilitychange", visibility);
+  }, []);
+
+  function changeLayout(key: OfficeLayoutKey) {
+    selectOfficeLayout(key);
+    try { window.localStorage.setItem(`imersao:office-layout:${ctx.workspaceId}`, key); } catch { /* In-memory selection remains usable. */ }
+  }
 
   // Keyboard: movement + shortcuts, never while typing.
   useEffect(() => {
@@ -288,6 +320,8 @@ function OfficeShell({ ctx, userId }: { ctx: WorkspaceContext; userId: string })
       }
       if (s.openStation) return;
       if (MOVE_KEYS[e.code]) {
+        if (!showSceneRef.current) return;
+        if (e.target instanceof HTMLElement && e.target.closest("button, summary, a, [role='button']")) return;
         avatarState.keys.add(e.code);
         if (e.code.startsWith("Arrow")) e.preventDefault();
         return;
@@ -295,9 +329,10 @@ function OfficeShell({ ctx, userId }: { ctx: WorkspaceContext; userId: string })
       if (e.code === "KeyE" && s.nearbyStation) {
         openerRef.current = document.activeElement as HTMLElement | null;
         setOfficeState({ openStation: s.nearbyStation });
-      } else if (e.key === "+" || e.key === "=") setOfficeState({ zoom: clampZoom(s.zoom * 1.15) });
-      else if (e.key === "-") setOfficeState({ zoom: clampZoom(s.zoom / 1.15) });
+      } else if (e.key === "+" || e.key === "=") setOfficeState({ overview: false, zoom: clampZoom(s.zoom * 1.15) });
+      else if (e.key === "-") setOfficeState({ overview: false, zoom: clampZoom(s.zoom / 1.15) });
       else if (e.code === "KeyC") recenter();
+      else if (e.code === "KeyM") setOfficeState({ overview: true, recenterTick: s.recenterTick + 1 });
     };
     const up = (e: KeyboardEvent) => avatarState.keys.delete(e.code);
     const clear = () => avatarState.keys.clear();
@@ -323,7 +358,7 @@ function OfficeShell({ ctx, userId }: { ctx: WorkspaceContext; userId: string })
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1);
-      setOfficeState({ zoom: clampZoom(getOfficeState().zoom * Math.exp(-dy * 0.0015)) });
+      setOfficeState({ overview: false, zoom: clampZoom(getOfficeState().zoom * Math.exp(-dy * 0.0015)) });
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -342,7 +377,7 @@ function OfficeShell({ ctx, userId }: { ctx: WorkspaceContext; userId: string })
 
   function recenter() {
     const s = getOfficeState();
-    setOfficeState({ zoom: ZOOM_DEFAULT, recenterTick: s.recenterTick + 1 });
+    setOfficeState({ zoom: ZOOM_DEFAULT, overview: false, recenterTick: s.recenterTick + 1 });
   }
 
   if (editing) {
@@ -350,20 +385,21 @@ function OfficeShell({ ctx, userId }: { ctx: WorkspaceContext; userId: string })
   }
 
   const showScene = webgl === true && sceneEnabled && !sceneError;
+  showSceneRef.current = showScene && pageVisible;
 
   return (
     <div className="flex h-dvh flex-col">
       <Header ctx={ctx}>
-        <Link to="/organizacoes" className={`${btn} hidden sm:inline-flex`}>
+        <Link to="/organizacoes" className="hidden shrink-0 items-center justify-center rounded-md border border-border bg-secondary px-3 py-1.5 text-sm font-medium text-secondary-foreground sm:inline-flex">
           Organizações
         </Link>
-        <button type="button" className={`${btn} hidden sm:inline-flex`} onClick={() => setEditing(true)}>
+        <Button variant="secondary" type="button" className="hidden sm:inline-flex" onClick={() => setEditing(true)}>
           Editar avatar
-        </button>
+        </Button>
       </Header>
-      <Toolbar onRecenter={recenter} sceneEnabled={sceneEnabled} onToggleScene={() => setSceneEnabled((v) => !v)} showSceneToggle={webgl === true} onEdit={() => setEditing(true)} />
-      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,45dvh)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-1">
-        <section aria-label="Escritório 3D" className={`relative min-h-0 border-b border-border lg:border-b-0 lg:border-r ${showScene || webgl === null ? "" : "hidden lg:block"}`}>
+      <Toolbar onRecenter={recenter} sceneEnabled={sceneEnabled} onToggleScene={() => { avatarState.keys.clear(); setOfficeState({ sceneReady: false }); setSceneError(null); setSceneEnabled((v) => !v); }} showSceneToggle={webgl === true} onEdit={() => setEditing(true)} layoutKey={layoutKey} onLayoutChange={changeLayout} />
+      <div className={`grid min-h-0 flex-1 ${showScene || webgl === null ? "grid-rows-[minmax(0,45dvh)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-1" : "grid-cols-1 grid-rows-1"}`}>
+        <section aria-label="Escritório 3D" className={`relative min-h-0 border-b border-border lg:border-b-0 lg:border-r ${showScene || webgl === null ? "" : "hidden"}`}>
           {webgl === false && (
             <SceneNotice title="3D indisponível neste navegador">
               Seu navegador ou dispositivo não oferece WebGL. Use o modo direto ao lado: todas as ações estão disponíveis por lá.
@@ -390,7 +426,7 @@ function OfficeShell({ ctx, userId }: { ctx: WorkspaceContext; userId: string })
             <div ref={sceneWrapRef} className="absolute inset-0" data-scene-ready={sceneReady ? "true" : undefined} style={{ touchAction: "none" }}>
               <SceneBoundary key={sceneKey} onError={() => setSceneError("crash")}>
                 <Suspense fallback={<SceneNotice title="Carregando escritório 3D…">Isso pode levar alguns segundos em conexões lentas.</SceneNotice>}>
-                  <OfficeScene onContextLost={() => setSceneError("context")} />
+                  <OfficeScene scene={selectedLayout.scene} paused={!pageVisible} onContextLost={() => setSceneError("context")} />
                 </Suspense>
               </SceneBoundary>
               {!sceneReady && (
@@ -405,10 +441,11 @@ function OfficeShell({ ctx, userId }: { ctx: WorkspaceContext; userId: string })
           )}
         </section>
         <DirectMode
+          notice={sceneError ? <div role="status" className="mb-3 text-sm"><p>A cena 3D foi interrompida; o Modo Direto continua disponível.</p><Button variant="outline" size="sm" className="mt-2" onClick={() => { setSceneError(null); setSceneKey((k) => k + 1); setOfficeState({ sceneReady: false }); }}>Tentar novamente</Button></div> : webgl === false ? <p role="status" className="mb-3 text-sm">3D indisponível neste navegador.</p> : null}
           chat={<OfficeChat channelId={ctx.officeChannelId} userId={userId} members={members.data} timeZone={ctx.timeZone} />}
           role={ctx.role}
           agent={<ProjectsAgentPanel workspaceId={ctx.workspaceId} userId={userId} role={ctx.role} timeZone={ctx.timeZone} />}
-          calls={<CallPanel workspaceId={ctx.workspaceId} role={ctx.role} defaultRoomKey="meeting" />}
+          calls={<CallPanel workspaceId={ctx.workspaceId} role={ctx.role} defaultRoomKey="meeting" roomOptions={selectedLayout.scene.layout.rooms.filter((r) => ["reception", "operations", "meeting", "xr_lab", "lounge"].includes(r.key))} />}
           onOpenStation={(key, opener) => {
           openerRef.current = opener;
           setOfficeState({ openStation: key });
@@ -438,7 +475,7 @@ function AvatarLabel() {
         avatarState.labelEl = el;
       }}
       aria-hidden="true"
-      className="pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded-md bg-background/90 px-2 py-1 text-xs font-medium text-foreground"
+      className="pointer-events-none absolute left-0 top-0 max-w-[calc(100%-8px)] truncate rounded-md bg-background/90 px-2 py-1 text-xs font-medium text-foreground"
     >
       {profile?.displayName} · {presenceStatusLabel[status]}
     </div>
@@ -484,7 +521,7 @@ function HudOverlay() {
           Perto: <strong>{stationLabel(nearby)}</strong> — tecle E para abrir
         </p>
       )}
-      <p className="hidden rounded-md bg-background/90 px-2 py-1 text-muted-foreground sm:block">WASD/setas andar · E abrir · +/− zoom · C recentralizar</p>
+      <p className="hidden rounded-md bg-background/90 px-2 py-1 text-muted-foreground sm:block">WASD/setas · E abrir · +/− zoom · C recentralizar · M planta</p>
       {showPerf && <p className="rounded-md bg-background/90 px-2 py-1">Medido agora: {fps ?? "…"} quadros/s</p>}
     </div>
   );
@@ -496,12 +533,16 @@ function Toolbar({
   onToggleScene,
   showSceneToggle,
   onEdit,
+  layoutKey,
+  onLayoutChange,
 }: {
   onRecenter: () => void;
   sceneEnabled: boolean;
   onToggleScene: () => void;
   showSceneToggle: boolean;
   onEdit: () => void;
+  layoutKey: OfficeLayoutKey;
+  onLayoutChange: (key: OfficeLayoutKey) => void;
 }) {
   const status = useOffice((s) => s.status);
   const zoom = useOffice((s) => s.zoom);
@@ -510,9 +551,16 @@ function Toolbar({
   const showPerf = useOffice((s) => s.showPerf);
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-4 py-2 text-sm">
+      <label className="flex min-w-0 items-center gap-2">
+        Planta
+        <select aria-label="Planta do escritório" className={`${field} min-w-0 max-w-44`} value={layoutKey} onChange={(e) => onLayoutChange(e.target.value === "imersao-hq-v1" ? "imersao-hq-v1" : "office-v1")}>
+          <option value="office-v1">Essencial</option>
+          <option value="imersao-hq-v1">Sede Empresarial</option>
+        </select>
+      </label>
       <label className="flex items-center gap-2">
         Status
-        <select className={field} value={status} onChange={(e) => setOfficeState({ status: e.target.value as PresenceStatus })}>
+        <select aria-label="Status" className={field} value={status} onChange={(e) => setOfficeState({ status: e.target.value as PresenceStatus })}>
           {(Object.keys(presenceStatusLabel) as PresenceStatus[]).map((k) => (
             <option key={k} value={k}>
               {presenceStatusLabel[k]}
@@ -521,16 +569,12 @@ function Toolbar({
         </select>
       </label>
       <div className="flex items-center gap-1" role="group" aria-label="Câmera">
-        <button type="button" className={btn} onClick={() => setOfficeState({ zoom: clampZoom(zoom * 1.15) })} aria-label="Aproximar">
-          +
-        </button>
-        <button type="button" className={btn} onClick={() => setOfficeState({ zoom: clampZoom(zoom / 1.15) })} aria-label="Afastar">
-          −
-        </button>
-        <button type="button" className={btn} onClick={onRecenter}>
-          Recentralizar
-        </button>
+        <Button variant="outline" size="icon" title="Aproximar (+)" onClick={() => setOfficeState({ overview: false, zoom: clampZoom(zoom * 1.15) })} aria-label="Aproximar"><Plus /></Button>
+        <Button variant="outline" size="icon" title="Afastar (−)" onClick={() => setOfficeState({ overview: false, zoom: clampZoom(zoom / 1.15) })} aria-label="Afastar"><Minus /></Button>
+        <Button variant="outline" size="icon" title="Recentralizar (C)" aria-label="Recentralizar" onClick={onRecenter}><Focus /></Button>
+        <Button variant="outline" size="icon" title="Enquadrar planta (M)" aria-label="Enquadrar planta" onClick={() => setOfficeState({ overview: true, recenterTick: getOfficeState().recenterTick + 1 })}><Map /></Button>
       </div>
+      {showSceneToggle && <Button variant="outline" size="sm" aria-pressed={!sceneEnabled} onClick={onToggleScene}><PanelsTopLeft />{sceneEnabled ? "Modo Direto · suspender 3D" : "Ativar 3D"}</Button>}
       <details className="relative">
         <summary className={`${btn} cursor-pointer list-none`}>Preferências</summary>
         <div className="absolute left-0 z-30 mt-2 w-64 space-y-3 rounded-md border border-border bg-popover p-3 shadow-lg">
@@ -549,11 +593,6 @@ function Toolbar({
             <input type="checkbox" className="accent-primary" checked={showPerf} onChange={(e) => setOfficeState({ showPerf: e.target.checked, fps: null })} />
             Mostrar desempenho
           </label>
-          {showSceneToggle && (
-            <button type="button" className={`${btn} w-full`} onClick={onToggleScene}>
-              {sceneEnabled ? "Desativar cena 3D" : "Ativar cena 3D"}
-            </button>
-          )}
           <button type="button" className={`${btn} w-full sm:hidden`} onClick={onEdit}>
             Editar avatar
           </button>
@@ -576,9 +615,7 @@ function locatePerson(userId: string) {
   ] as const;
   for (const [dx, dz] of offsets) {
     const p = { x: r.tx + dx, z: r.tz + dz };
-    if (!isBlocked(officeV1, p)) {
-      avatarState.position = p;
-      setOfficeState({ recenterTick: getOfficeState().recenterTick + 1 });
+    if (arriveAt(p)) {
       return true;
     }
   }
@@ -632,6 +669,7 @@ function DirectMode({
   calls,
   agent,
   role,
+  notice,
 }: {
   onOpenStation: (key: string, opener: HTMLElement) => void;
   onCloseStation: () => void;
@@ -639,25 +677,25 @@ function DirectMode({
   calls: ReactNode;
   agent: ReactNode;
   role: WorkspaceContext["role"];
+  notice: ReactNode;
 }) {
   const currentRoom = useOffice((s) => s.currentRoom);
   const openStation = useOffice((s) => s.openStation);
   const nearby = useOffice((s) => s.nearbyStation);
+  const layoutKey = useOffice((s) => s.layoutKey);
+  const { scene, descriptions, name } = officeLayouts[layoutKey];
+  const officeV1 = scene.layout;
   return (
     <aside aria-label="Modo direto" className="min-h-0 overflow-y-auto p-4">
+      {notice}
       <p className="sr-only" aria-live="polite">
         Você está em: {roomName(currentRoom)}
       </p>
       {openStation && <StationPanel stationKey={openStation} onClose={onCloseStation} agent={agent} />}
       <h2 className="text-lg">Modo direto</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Todas as ações do mapa, sem precisar andar. Seu papel: {roleLabel[role]}.</p>
-      <PeopleList />
-      <section aria-labelledby="call-h" className="mt-5">
-        <h3 id="call-h" className="text-base">Chamada da sala</h3>
-        <p className="mb-2 text-xs text-muted-foreground">Chamada explícita por sala, sem áudio por proximidade. Sem gravação ou transcrição.</p>
-        {calls}
-      </section>
-      {chat}
+      <p className="mt-1 text-sm text-muted-foreground">{name} · {roleLabel[role]}</p>
+      <p aria-live="polite" className="mt-1 text-sm">Área: <strong>{roomName(currentRoom)}</strong></p>
+      {scene.desks && <p className="mt-1 text-xs text-muted-foreground">48 postos visuais · não alteram vagas contratadas.</p>}
 
       <h3 className="mt-5 text-base">Áreas</h3>
       <ul className="mt-2 space-y-2">
@@ -671,16 +709,26 @@ function DirectMode({
                     {r.name}
                     {here && <span className="ml-2 text-xs font-normal text-muted-foreground">(você está aqui)</span>}
                   </p>
-                  <p className="text-xs text-muted-foreground">{roomDescriptions[r.key]}</p>
+                  <p className="text-xs text-muted-foreground">{descriptions[r.key]}</p>
                 </div>
-                <button type="button" className={`${btn} shrink-0`} disabled={here} onClick={() => teleportToRoom(r.key)} aria-label={`Ir para ${r.name}`}>
+                <Button variant="outline" size="sm" className="shrink-0" disabled={here} onClick={() => teleportToRoom(r.key)} aria-label={`Ir para ${r.name}`}>
                   Ir
-                </button>
+                </Button>
               </div>
             </li>
           );
         })}
       </ul>
+
+      {scene.desks && <details className="mt-5">
+        <summary className="cursor-pointer font-heading text-base font-semibold">Postos de trabalho · 48</summary>
+        {officeV1.rooms.filter((r) => scene.desks?.some((d) => d.sectorKey === r.key)).map((r) => <section key={r.key} className="mt-3">
+          <h4 className="text-sm">{r.name}</h4>
+          <ul className="mt-2 grid grid-cols-2 gap-2">
+            {scene.desks?.filter((d) => d.sectorKey === r.key).map((d) => <li key={d.key}><Button variant="outline" size="sm" className="w-full" aria-label={`Ir para ${r.name}, posto ${d.number}`} onClick={() => arriveAt(d.arrival)}>Posto {String(d.number).padStart(2, "0")}{r.key === "projects" ? ` · G${d.group}` : ""}</Button></li>)}
+          </ul>
+        </section>)}
+      </details>}
 
       <h3 className="mt-5 text-base">Estações</h3>
       <ul className="mt-2 space-y-2">
@@ -694,13 +742,19 @@ function DirectMode({
                   {nearby === w.key ? " · perto de você" : ""}
                 </p>
               </div>
-              <button type="button" className={`${btn} shrink-0`} onClick={(e) => onOpenStation(w.key, e.currentTarget)} aria-label={`Abrir ${w.label}`}>
+              <Button variant="outline" size="sm" className="shrink-0" onClick={(e) => onOpenStation(w.key, e.currentTarget)} aria-label={`Abrir ${w.label}`}>
                 Abrir
-              </button>
+              </Button>
             </div>
           </li>
         ))}
       </ul>
+      <PeopleList />
+      <section aria-labelledby="call-h" className="mt-5">
+        <h3 id="call-h" className="text-base">Chamada da sala</h3>
+        {calls}
+      </section>
+      {chat}
     </aside>
   );
 }
@@ -715,9 +769,9 @@ function StationPanel({ stationKey, onClose, agent }: { stationKey: string; onCl
         <h2 id="station-title" ref={headingRef} tabIndex={-1} className="min-w-0 text-lg">
           {stationLabel(stationKey)}
         </h2>
-        <button type="button" className={`${btn} shrink-0`} onClick={onClose}>
+        <Button variant="outline" size="sm" className="shrink-0" onClick={onClose}>
           Fechar
-        </button>
+        </Button>
       </div>
       {d.state && <p className="mt-2 inline-block rounded-md bg-secondary px-2 py-0.5 text-xs font-medium">{d.state}</p>}
       <p className="mt-2 text-sm">{d.summary}</p>

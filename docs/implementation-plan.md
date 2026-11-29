@@ -56,4 +56,10 @@ Cobrança: manual (nota no plano).
 - Agentes longos podem exigir worker fora do runtime de funções.
 
 ## Etapa 6B
-Plano em docs/stage-6b-plan.md. Implementação de cobrança aguarda escolha de provedor e autorização de escopo; LMS e agentes adicionais são entregas separadas.
+Plano e implementação de cobrança Stripe de teste em docs/stage-6b-plan.md; assinatura e Portal verificados anteriormente em teste, sem homologação de produção. LMS e agentes adicionais são entregas separadas.
+
+## P1 — Sede Empresarial e navegação (29/11/2026)
+Implementada exclusivamente a planta básica aprovada, ativada por ID explícito para Imersão Teste. Layout office-v1 (Essencial) e ensino preservados; Corporativo não implementado como catálogo novo.
+48 postos visuais em sete setores, Projetos em 4×4, P&D único próximo ao maker; recepção, salas de Samuel/Gabriel, reunião 6 e expansão identificada com acabamento básico.
+Modo Direto usa a mesma planta, atualiza chegada/área/estação sem Canvas; suspende e retoma 3D, sem iniciar mídia. Correção: perda de contexto na desmontagem intencional não é tratada como falha.
+Sem migrations, SDKs, preços, permissões, novas salas autorizadas ou publicação. Evidências, arquivos e roteiro de cinco minutos em docs/p1-delivery.md. P2/P3 exigem autorização própria.

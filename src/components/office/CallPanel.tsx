@@ -83,7 +83,7 @@ export interface LessonCall {
   autoJoin?: boolean;
 }
 
-export function CallPanel({ workspaceId, role, defaultRoomKey, lesson }: { workspaceId: string; role: OrganizationRole; defaultRoomKey: string; lesson?: LessonCall }) {
+export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptions = officeV1.rooms }: { workspaceId: string; role: OrganizationRole; defaultRoomKey: string; lesson?: LessonCall; roomOptions?: readonly { key: string; name: string }[] }) {
   const statusFn = useServerFn(getCallSetupStatus);
   const officeTokenFn = useServerFn(requestCallToken);
   const lessonTokenFn = useServerFn(requestLessonCallToken);
@@ -252,7 +252,7 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson }: { works
     setTiles(collectTiles(room));
   };
 
-  const roomName = lesson ? `Aula: ${lesson.title}` : officeV1.rooms.find((r) => r.key === roomKey)?.name ?? roomKey;
+  const roomName = lesson ? `Aula: ${lesson.title}` : roomOptions.find((r) => r.key === roomKey)?.name ?? roomKey;
   const me = tiles.find((t) => t.isLocal);
 
   if (setup.isPending) return <p role="status" className="text-sm text-muted-foreground">Verificando chamadas…</p>;
@@ -275,7 +275,7 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson }: { works
           {lesson ? <p className="font-semibold">{roomName}</p> : <label className="block">
             <span className="text-muted-foreground">Sala da chamada</span>
             <select value={roomKey} onChange={(e) => setRoomKey(e.target.value)} className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5">
-              {officeV1.rooms.map((r) => (
+              {roomOptions.map((r) => (
                 <option key={r.key} value={r.key}>{r.name}</option>
               ))}
             </select>
