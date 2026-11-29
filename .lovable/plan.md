@@ -20,10 +20,9 @@ Evoluir o escritório existente, não reconstruir a plataforma. Primeiro uma pla
 | Permissões | RLS/grants, identidade da sessão e relações compostas inspecionados. Testes negativos históricos documentados, não reexecutados. Varreduras disponíveis sem achados; dependências com resultado desatualizado e sem varredura profunda recente: não afirmar “100% seguro”. |
 
 ### Testes executados neste P0
-- `bunx vitest run src/test/navigation.test.ts src/test/position.test.ts src/test/call-policy.test.ts src/test/roles.test.ts src/test/app-routing.test.tsx --maxWorkers=2`: **20/20 passaram**, cinco arquivos. O teste de rotas verifica apenas correspondência da página inicial; não autenticação.
-- Chromium headless: tela de entrada visível em **1280×1800** e **390×844**, sem transbordamento horizontal ou erros JavaScript; abrir escritório sem sessão redirecionou à entrada. Capturas inspecionadas.
-- Não executei login, fluxo autenticado, chamadas, testes de banco ou carga. Não executei build/typecheck manual nem modificações para provocá-los; não há novo build comprovado neste P0.
-- Registros anteriores são históricos, não resultados novos; o roteiro LiveKit ainda tem medições em branco.
+- Vitest: **20/20 passaram**, cinco arquivos (`navigation`, `position`, `call-policy`, `roles`, `app-routing`), com dois workers. O teste de rotas só confirma a página inicial.
+- Chromium headless: entrada em **1280×1800** e **390×844**, sem transbordamento/erros JavaScript; escritório sem sessão redirecionou à entrada. Capturas inspecionadas.
+- Não executei login, escritório autenticado, mídia, banco, carga ou build/typecheck. Resultados antigos são históricos; medições LiveKit continuam pendentes.
 
 ## 2. Bloqueios e cuidados
 - **Acesso e vagas:** reunir contas confirmadas autorizadas, conferir acesso ao link e limite contratado. Uma vaga pode impedir o piloto: verificar, sem alterar plano/preço automaticamente. 48 postos visuais ≠ 48 membros contratados.
@@ -36,7 +35,7 @@ Evoluir o escritório existente, não reconstruir a plataforma. Primeiro uma pla
 ## 3. Prioridade e orçamento orientativo
 Referência fornecida: aproximadamente **73 créditos**, meta de primeiro ciclo **até 50**, preservando **23** para correções. Não é promessa de custo nem limite automático da plataforma.
 
-Distribuição sugerida do teto de planejamento: P0 5, P1 22, P2 10, P3 13. São envelopes de prioridade, não estimativas verificadas de consumo. O trabalho deste diagnóstico conta no ciclo. Conferir saldo/consumo ao encerrar cada incremento; se o gasto crescer, cortar acabamento antes de comprometer a reserva. Não executar P1–P3 em um único pedido.
+Envelopes sugeridos: P0 5, P1 22, P2 10, P3 13; não são custos garantidos. Este diagnóstico conta no ciclo. Conferir consumo entre incrementos e cortar acabamento antes de usar a reserva. Executar um incremento por vez.
 
 ## 4. P1 — Menor primeira entrega útil
 **P1.1: planta básica navegável da Sede Empresarial**, nas telas já existentes, sem redesenho amplo.
