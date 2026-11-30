@@ -9,6 +9,7 @@ import type { PresenceStatus } from "@/domain/types";
 import { supabase } from "@/integrations/supabase/client";
 import { friendlyError } from "@/lib/errors";
 import { defaultOfficeLayoutKey } from "@/modules/spaces/office-configuration";
+import { pilotCallRooms } from "@/modules/media/pilot";
 import {
   getActiveWorkspaceId,
   membersQuery,
@@ -360,7 +361,7 @@ function OfficeShell({ ctx, userId }: { ctx: WorkspaceContext; userId: string })
           chat={<OfficeChat channelId={ctx.officeChannelId} userId={userId} members={members.data} timeZone={ctx.timeZone} />}
           role={ctx.role}
           agent={<ProjectsAgentPanel workspaceId={ctx.workspaceId} userId={userId} role={ctx.role} timeZone={ctx.timeZone} />}
-          calls={<CallPanel workspaceId={ctx.workspaceId} role={ctx.role} defaultRoomKey="meeting" roomOptions={selectedLayout.scene.layout.rooms.filter((r) => ["reception", "operations", "meeting", "xr_lab", "lounge"].includes(r.key))} />}
+          calls={<CallPanel workspaceId={ctx.workspaceId} role={ctx.role} defaultRoomKey="meeting" roomOptions={selectedLayout.scene.layout.templateKey === "imersao-hq-v1" ? pilotCallRooms : selectedLayout.scene.layout.rooms} />}
           onOpenStation={(key, opener) => {
           openerRef.current = opener;
           setOfficeState({ openStation: key });

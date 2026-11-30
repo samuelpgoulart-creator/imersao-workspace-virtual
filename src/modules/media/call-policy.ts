@@ -1,8 +1,9 @@
 import type { OrganizationRole } from "@/domain/types";
 import { officeV1 } from "@/modules/spaces/office-v1";
+import { pilotCallRooms } from "./pilot";
 
 /** Call rooms are exactly the rooms of the versioned office layout; no arbitrary names. */
-export const callRoomKeys = officeV1.rooms.map((r) => r.key);
+export const callRoomKeys = [...new Set([...officeV1.rooms.map((r) => r.key), ...pilotCallRooms.map((r) => r.key)])];
 
 export function isCallRoomKey(key: string): boolean {
   return callRoomKeys.includes(key);

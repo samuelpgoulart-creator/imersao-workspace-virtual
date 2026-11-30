@@ -17,6 +17,10 @@ export function readLiveKitConfig(): LiveKitConfig | null {
   return { url, apiKey, apiSecret };
 }
 
+async function inBatches<T>(items: readonly T[], action: (item: T) => Promise<unknown>) {
+  for (let i = 0; i < items.length; i += 6) await Promise.all(items.slice(i, i + 6).map(action));
+}
+
 const sourceMap: Record<PublishSource, TrackSource> = {
   microphone: TrackSource.MICROPHONE,
   camera: TrackSource.CAMERA,
@@ -68,16 +72,14 @@ export async function ejectFromWorkspaceCalls(cfg: LiveKitConfig, workspaceId: s
   const svc = roomService(cfg);
   const names = new Set([...callRoomKeys.map((k) => liveKitRoomName(workspaceId, k)), ...(await workspaceRooms(cfg, workspaceId).catch(() => []))]);
   let ejected = 0;
-  await Promise.all(
-    [...names].map(async (room) => {
+  await inBatches([...names], async (room) => {
       try {
         await svc.removeParticipant(room, userId);
         ejected++;
       } catch {
         // not in that room
       }
-    }),
-  );
+    });
   return ejected;
 }
 
@@ -96,13 +98,13 @@ function roomService(cfg: LiveKitConfig) {
 /** Deletes provider rooms (lesson ended / groups closed): all participants are disconnected. */
 export async function closeRooms(cfg: LiveKitConfig, rooms: string[]) {
   const svc = roomService(cfg);
-  await Promise.all(rooms.map((r) => svc.deleteRoom(r).catch(() => undefined)));
+  await inBatches(rooms, (r) => svc.deleteRoom(r).catch(() => undefined));
 }
 
 /** Removes one user from the given rooms (unenrolment, group transfer). */
 export async function ejectFromRooms(cfg: LiveKitConfig, rooms: string[], userId: string) {
   const svc = roomService(cfg);
-  await Promise.all(rooms.map((r) => svc.removeParticipant(r, userId).catch(() => undefined)));
+  await inBatches(rooms, (r) => svc.removeParticipant(r, userId).catch(() => undefined));
 }
 
 /**

@@ -4,9 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { LocalVideoTrack, Participant, Room, Track } from "livekit-client";
 
 import type { OrganizationRole } from "@/domain/types";
-import { getCallSetupStatus, requestCallToken } from "@/lib/calls.functions";
+import { checkOfficeCallAccess, releaseOfficeCall, getCallSetupStatus, requestCallToken } from "@/lib/calls.functions";
 import { requestLessonCallToken } from "@/lib/teaching.functions";
 import { canShareScreen } from "@/modules/media/call-policy";
+import { Button } from "@/components/ui/button";
+import { accessIsFresh, CALL_HEARTBEAT_MS, initialCallDevices } from "@/modules/media/pilot";
 import { officeV1 } from "@/modules/spaces/office-v1";
 
 type Phase = "idle" | "preview" | "connecting" | "connected" | "reconnecting";
@@ -24,6 +26,9 @@ const reasonText: Record<string, string> = {
   no_access: "Você não tem mais acesso a esta organização.",
   invalid_room: "Sala inválida.",
   session: "Sua sessão expirou. Entre novamente.",
+  booth_occupied: "A cabine já tem um ocupante do escritório. Combine a troca e aguarde a saída.",
+  booth_host_absent: "Aguarde o ocupante do escritório entrar na cabine.",
+  booth_lease_expired: "A ocupação da cabine expirou. Entre novamente.",
   lesson_not_open: "A aula não está aberta.",
   lesson_not_live: "A aula ainda não começou ao vivo. Aguarde o professor.",
   not_admitted: "Aguarde a admissão pelo professor na sala de espera.",
@@ -42,7 +47,7 @@ function TrackView({ track, muted }: { track: Track; muted?: boolean }) {
     };
   }, [track]);
   if (track.kind === "audio") return <audio ref={ref} autoPlay muted={muted} />;
-  return <video ref={ref} autoPlay playsInline muted className="h-full w-full rounded-md bg-black object-contain" />;
+  return <video ref={ref} autoPlay playsInline muted className="h-full w-full rounded-md bg-muted object-contain" />;
 }
 
 interface Tile {
@@ -86,8 +91,10 @@ export interface LessonCall {
 export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptions = officeV1.rooms }: { workspaceId: string; role: OrganizationRole; defaultRoomKey: string; lesson?: LessonCall; roomOptions?: readonly { key: string; name: string }[] }) {
   const statusFn = useServerFn(getCallSetupStatus);
   const officeTokenFn = useServerFn(requestCallToken);
+  const checkAccessFn = useServerFn(checkOfficeCallAccess);
+  const releaseFn = useServerFn(releaseOfficeCall);
   const lessonTokenFn = useServerFn(requestLessonCallToken);
-  const tokenFn = (a: { data: { workspaceId: string; roomKey: string } }) =>
+  const tokenFn = (a: { data: { workspaceId: string; roomKey: string; sessionId: string } }) =>
     lesson ? lessonTokenFn({ data: { lessonId: lesson.lessonId, groupId: lesson.groupId ?? null } }) : officeTokenFn(a);
   const setup = useQuery({ queryKey: ["call-setup"], queryFn: () => statusFn(), staleTime: 60_000 });
 
@@ -99,12 +106,21 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
   const [micId, setMicId] = useState("");
   const [camId, setCamId] = useState("");
   const [previewCam, setPreviewCam] = useState<LocalVideoTrack | null>(null);
-  const [wantMic, setWantMic] = useState(false);
-  const [wantCam, setWantCam] = useState(false);
+  const [wantMic, setWantMic] = useState(initialCallDevices().microphone);
+  const [wantCam, setWantCam] = useState(initialCallDevices().camera);
   const [tiles, setTiles] = useState<Tile[]>([]);
   const [sharing, setSharing] = useState(false);
   const roomRef = useRef<Room | null>(null);
   const previewRef = useRef<LocalVideoTrack | null>(null);
+  const sessionRef = useRef<string>("");
+  const generation = useRef(0);
+  const [authorizedRole, setAuthorizedRole] = useState(role);
+  const heartbeatRef = useRef(checkAccessFn);
+  heartbeatRef.current = checkAccessFn;
+  const releaseRef = useRef(releaseFn);
+  releaseRef.current = releaseFn;
+  const officeModeRef = useRef(!lesson);
+  officeModeRef.current = !lesson;
 
   useEffect(() => {
     void import("livekit-client").then((lk) => setSupported(lk.isBrowserSupported()));
@@ -117,9 +133,11 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
   }, []);
 
   const leave = useCallback(async (note?: string) => {
+    generation.current += 1;
     const room = roomRef.current;
     roomRef.current = null;
-    if (room) await room.disconnect(true); // stops and releases all local tracks
+    if (room) await room.disconnect(true).catch(() => undefined); // stops and releases all local tracks
+    if (officeModeRef.current && sessionRef.current) void releaseRef.current({ data: { workspaceId, sessionId: sessionRef.current } }).catch(() => undefined);
     stopPreview();
     setTiles([]);
     setSharing(false);
@@ -127,13 +145,53 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
     setWantMic(false);
     setWantCam(false);
     if (note) setMsg(note);
-  }, [stopPreview]);
+  }, [stopPreview, workspaceId]);
 
   // Leaving the office (or losing access, which unmounts this panel) releases devices.
   useEffect(() => () => {
+    generation.current += 1;
     void roomRef.current?.disconnect(true);
+    if (officeModeRef.current && sessionRef.current) void releaseRef.current({ data: { workspaceId, sessionId: sessionRef.current } }).catch(() => undefined);
     previewRef.current?.stop();
-  }, []);
+  }, [workspaceId]);
+
+  useEffect(() => {
+    if (phase !== "connecting") return;
+    const timer = window.setTimeout(() => void leave("A conexão demorou demais. Tente novamente ou verifique sua rede."), 25_000);
+    return () => window.clearTimeout(timer);
+  }, [phase, leave]);
+
+  // Revalidate active office calls independently of the visual office presence.
+  useEffect(() => {
+    if (lesson || (phase !== "connected" && phase !== "reconnecting")) return;
+    let cancelled = false;
+    let checking = false;
+    let verifiedAt = Date.now();
+    const verify = async () => {
+      if (cancelled) return;
+      if (!accessIsFresh(verifiedAt, Date.now())) {
+        void leave("A chamada foi encerrada porque não foi possível confirmar seu acesso. Entre novamente.");
+        return;
+      }
+      if (checking) return;
+      checking = true;
+      try {
+        const result = await heartbeatRef.current({ data: { workspaceId, roomKey, sessionId: sessionRef.current } });
+        if (cancelled) return;
+        if (!result.ok) { void leave(reasonText[result.reason]); return; }
+        verifiedAt = Date.now();
+        setAuthorizedRole(result.role);
+      } catch { /* Deadline below fails closed, including a request that never resolves. */ }
+      finally { checking = false; }
+    };
+    void verify();
+    const timer = window.setInterval(() => void verify(), CALL_HEARTBEAT_MS);
+    const deadline = window.setInterval(() => {
+      if (!accessIsFresh(verifiedAt, Date.now())) void leave("Sem confirmação de acesso. A chamada foi encerrada; tente entrar novamente.");
+    }, 1000);
+    window.addEventListener("online", verify);
+    return () => { cancelled = true; window.clearInterval(timer); window.clearInterval(deadline); window.removeEventListener("online", verify); };
+  }, [phase === "connected" || phase === "reconnecting", workspaceId, roomKey, lesson?.lessonId, leave]);
 
   // After a transfer the parent remounts this panel with the new destination: connect with devices off.
   const autoJoined = useRef(false);
@@ -146,13 +204,16 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
 
   const loadDevices = async () => {
     const lk = await import("livekit-client");
-    const [audio, video] = await Promise.all([lk.Room.getLocalDevices("audioinput"), lk.Room.getLocalDevices("videoinput")]);
+    const [audio, video] = await Promise.all([lk.Room.getLocalDevices("audioinput", false), lk.Room.getLocalDevices("videoinput", false)]);
     setDevices({ audio, video });
   };
 
   const openPreview = async () => {
     setMsg(null);
     setPhase("preview");
+    setWantMic(false);
+    setWantCam(false);
+    stopPreview();
     try {
       await loadDevices();
     } catch (e) {
@@ -169,7 +230,9 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
     }
     try {
       const lk = await import("livekit-client");
+      const attempt = generation.current;
       const t = await lk.createLocalVideoTrack(camId ? { deviceId: camId } : {});
+      if (attempt !== generation.current) { t.stop(); return; }
       previewRef.current = t;
       setPreviewCam(t);
       setWantCam(true);
@@ -182,16 +245,25 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
   const join = async () => {
     setMsg(null);
     setPhase("connecting");
-    const res = await tokenFn({ data: { workspaceId, roomKey } }).catch(() => null);
+    const attempt = ++generation.current;
+    const attemptSession = crypto.randomUUID();
+    sessionRef.current = attemptSession;
+    const res = await tokenFn({ data: { workspaceId, roomKey, sessionId: attemptSession } }).catch(() => null);
+    if (attempt !== generation.current) {
+      if (!lesson) void releaseRef.current({ data: { workspaceId, sessionId: attemptSession } }).catch(() => undefined);
+      return;
+    }
     if (!res || !res.ok) {
       setPhase("preview");
       setMsg(res ? reasonText[res.reason] ?? "Falha ao entrar." : "Falha de rede ao pedir acesso à chamada.");
       return;
     }
     const lk = await import("livekit-client");
+    if (attempt !== generation.current) return;
+    if ("role" in res) setAuthorizedRole(res.role);
     const room = new lk.Room({ adaptiveStream: true, dynacast: true, stopLocalTrackOnUnpublish: true });
     roomRef.current = room;
-    const refresh = () => setTiles(collectTiles(room));
+    const refresh = () => { if (roomRef.current === room) setTiles(collectTiles(room)); };
     room
       .on(lk.RoomEvent.ParticipantConnected, refresh)
       .on(lk.RoomEvent.ParticipantDisconnected, refresh)
@@ -205,8 +277,9 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
         refresh();
       })
       .on(lk.RoomEvent.ActiveSpeakersChanged, refresh)
-      .on(lk.RoomEvent.Reconnecting, () => setPhase("reconnecting"))
+      .on(lk.RoomEvent.Reconnecting, () => { if (roomRef.current === room) setPhase("reconnecting"); })
       .on(lk.RoomEvent.Reconnected, () => {
+        if (roomRef.current !== room) return;
         setPhase("connected");
         refresh();
       })
@@ -217,17 +290,25 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
         void leave(removed ? "Você foi removido da chamada por um administrador." : "Chamada encerrada (conexão perdida). Você pode entrar de novo.");
       });
     try {
-      await room.connect(res.url, res.token, { autoSubscribe: true });
+      await room.connect(res.url, res.token, { autoSubscribe: true, websocketTimeout: 10_000, peerConnectionTimeout: 10_000 });
+      if (attempt !== generation.current || roomRef.current !== room) { await room.disconnect(true); return; }
       stopPreview(); // release the preview device; the call opens its own track
       setPhase("connected");
       if (micId) await room.switchActiveDevice("audioinput", micId).catch(() => undefined);
       if (camId) await room.switchActiveDevice("videoinput", camId).catch(() => undefined);
+      if (attempt !== generation.current || roomRef.current !== room) return;
       if (wantMic) await room.localParticipant.setMicrophoneEnabled(true).catch((e: unknown) => setMsg(describeMediaError(e)));
+      if (attempt !== generation.current || roomRef.current !== room) return;
       if (wantCam) await room.localParticipant.setCameraEnabled(true).catch((e: unknown) => setMsg(describeMediaError(e)));
       refresh();
     } catch {
-      roomRef.current = null;
       await room.disconnect(true);
+      if (attempt !== generation.current) return;
+      roomRef.current = null;
+      stopPreview();
+      setWantMic(false);
+      setWantCam(false);
+      if (!lesson) void releaseRef.current({ data: { workspaceId, sessionId: sessionRef.current } }).catch(() => undefined);
       setPhase("preview");
       setMsg("Não foi possível conectar à chamada. Verifique sua rede e tente novamente.");
     }
@@ -235,7 +316,7 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
 
   const toggle = async (kind: "mic" | "cam" | "screen") => {
     const room = roomRef.current;
-    if (!room) return;
+    if (!room || room.state !== "connected") return;
     setMsg(null);
     const lp = room.localParticipant;
     try {
@@ -280,9 +361,9 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
               ))}
             </select>
           </label>}
-          <button type="button" onClick={() => void openPreview()} className="rounded-md bg-primary px-3 py-1.5 font-semibold text-primary-foreground">
+          <Button type="button" onClick={() => void openPreview()} className="rounded-md bg-primary px-3 py-1.5 font-semibold text-primary-foreground">
             Preparar chamada
-          </button>
+          </Button>
         </div>
       )}
 
@@ -290,7 +371,7 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
         <div className="space-y-2">
           <p className="font-semibold">Prévia — {roomName}</p>
           <div className="aspect-video overflow-hidden rounded-md bg-muted">
-            {previewCam ? <TrackView track={previewCam} /> : <p className="flex h-full items-center justify-center text-muted-foreground">Câmera desligada</p>}
+            {previewCam ? <TrackView track={previewCam} muted /> : <p className="flex h-full items-center justify-center text-muted-foreground">Câmera desligada</p>}
           </div>
           <label className="block">
             <span className="text-muted-foreground">Microfone</span>
@@ -307,18 +388,18 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
             </select>
           </label>
           <div className="flex flex-wrap gap-2">
-            <button type="button" aria-pressed={wantMic} onClick={() => setWantMic(!wantMic)} className="rounded-md border border-border px-3 py-1.5">
+            <Button variant="outline" type="button" aria-pressed={wantMic} onClick={() => setWantMic(!wantMic)} className="rounded-md border border-border px-3 py-1.5">
               Microfone ao entrar: {wantMic ? "ligado" : "desligado"}
-            </button>
-            <button type="button" aria-pressed={wantCam} onClick={() => void togglePreviewCam()} className="rounded-md border border-border px-3 py-1.5">
+            </Button>
+            <Button variant="outline" type="button" aria-pressed={wantCam} onClick={() => void togglePreviewCam()} className="rounded-md border border-border px-3 py-1.5">
               Câmera: {wantCam ? "ligada" : "desligada"}
-            </button>
+            </Button>
           </div>
           <div className="flex gap-2">
-            <button type="button" disabled={phase === "connecting"} onClick={() => void join()} className="rounded-md bg-primary px-3 py-1.5 font-semibold text-primary-foreground disabled:opacity-60">
+            <Button type="button" disabled={phase === "connecting"} onClick={() => void join()} className="rounded-md bg-primary px-3 py-1.5 font-semibold text-primary-foreground disabled:opacity-60">
               {phase === "connecting" ? "Entrando…" : "Entrar na chamada"}
-            </button>
-            <button type="button" onClick={() => void leave()} className="rounded-md border border-border px-3 py-1.5">Cancelar</button>
+            </Button>
+            <Button variant="outline" type="button" onClick={() => void leave()} className="rounded-md border border-border px-3 py-1.5">Cancelar</Button>
           </div>
         </div>
       )}
@@ -344,20 +425,20 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
             ))}
           </ul>
           <div className="flex flex-wrap gap-2">
-            <button type="button" aria-pressed={me?.micOn ?? false} onClick={() => void toggle("mic")} className="rounded-md border border-border px-3 py-1.5">
+            <Button variant="outline" type="button" aria-pressed={me?.micOn ?? false} onClick={() => void toggle("mic")} className="rounded-md border border-border px-3 py-1.5">
               {me?.micOn ? "Desligar microfone" : "Ligar microfone"}
-            </button>
-            <button type="button" aria-pressed={me?.camOn ?? false} onClick={() => void toggle("cam")} className="rounded-md border border-border px-3 py-1.5">
+            </Button>
+            <Button variant="outline" type="button" aria-pressed={me?.camOn ?? false} onClick={() => void toggle("cam")} className="rounded-md border border-border px-3 py-1.5">
               {me?.camOn ? "Desligar câmera" : "Ligar câmera"}
-            </button>
-            {(lesson ? lesson.canShare : canShareScreen(role)) && (
-              <button type="button" aria-pressed={sharing} onClick={() => void toggle("screen")} className="rounded-md border border-border px-3 py-1.5">
+            </Button>
+            {(lesson ? lesson.canShare : canShareScreen(authorizedRole)) && (
+              <Button variant="outline" type="button" aria-pressed={sharing} onClick={() => void toggle("screen")} className="rounded-md border border-border px-3 py-1.5">
                 {sharing ? "Parar compartilhamento" : "Compartilhar tela"}
-              </button>
+              </Button>
             )}
-            <button type="button" onClick={() => void leave("Você saiu da chamada. Câmera e microfone liberados.")} className="rounded-md bg-destructive px-3 py-1.5 font-semibold text-destructive-foreground">
+            <Button variant="destructive" type="button" onClick={() => void leave("Você saiu da chamada. Câmera e microfone liberados.")} className="rounded-md bg-destructive px-3 py-1.5 font-semibold text-destructive-foreground">
               Sair da chamada
-            </button>
+            </Button>
           </div>
         </div>
       )}

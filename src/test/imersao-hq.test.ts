@@ -39,8 +39,10 @@ describe("P1 Sede Empresarial", () => {
     const maker = hqRooms.find((r) => r.key === "xr_lab");
     expect((maker?.area.min.z ?? Infinity) - (research?.area.max.z ?? -Infinity)).toBe(4);
   });
-  it("does not turn expansion/directors into authorized media rooms", () => {
-    for (const key of ["samuel", "gabriel", "meeting-12", "booths", "meditation", "auditorium", "restrooms-a", "restrooms-b", "research"]) expect(isCallRoomKey(key)).toBe(false);
+  it("keeps expansion outside the explicitly authorized P3 call rooms", () => {
+    for (const key of ["meeting-12", "booths", "meditation", "auditorium", "restrooms-a", "restrooms-b", "research"]) expect(isCallRoomKey(key)).toBe(false);
+    expect(isCallRoomKey("samuel")).toBe(true);
+    expect(isCallRoomKey("gabriel")).toBe(true);
     expect(isCallRoomKey("meeting")).toBe(true);
     expect(officeV1.rooms.find((r) => r.key === "meeting")).toBeDefined();
   });

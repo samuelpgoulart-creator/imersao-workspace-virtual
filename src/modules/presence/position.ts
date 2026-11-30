@@ -23,11 +23,17 @@ export const positionEventSchema = z
 export type PositionEvent = z.infer<typeof positionEventSchema>;
 
 export const presenceStatusSchema = z.enum(["available", "focused", "away"]);
+export const PRESENCE_TTL_MS = 45_000;
+/** Visual liveness only. Client timestamps never authorize access. */
+export function presenceIsFresh(seenAt: number, now: number): boolean {
+  return seenAt <= now + 5_000 && now - seenAt < PRESENCE_TTL_MS;
+}
 export const presenceMetaSchema = z.object({
   user_id: z.string().uuid(),
   session_id: z.string().regex(/^[a-z0-9]{8,32}$/),
   status: presenceStatusSchema,
   profile_revision: z.string().max(40).optional(),
+  seen_at: z.number().int().nonnegative().optional(),
 });
 export type PresenceMeta = z.infer<typeof presenceMetaSchema>;
 

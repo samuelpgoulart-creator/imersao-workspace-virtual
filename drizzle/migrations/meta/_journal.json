@@ -85,6 +85,27 @@
       "when": 1795970140987,
       "tag": "0011_p2_legacy_profile_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795999992031,
+      "tag": "0012_p3_room_invites_and_booth_lease",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796000230580,
+      "tag": "0013_p3_invitation_revocation_null_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796000310577,
+      "tag": "0014_p3_keep_organization_invite_destination",
+      "breakpoints": true
     }
   ]
 }

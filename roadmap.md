@@ -12,3 +12,12 @@
 - [x] 48 testes, navegador autenticado, duas abas/reload e negativas reais; limites documentados.
 - [x] Resultados/arquivos/roteiro em docs/p2-delivery.md; sem P3/publicação.
 - [ ] Validação com segundo usuário: bloqueada pela ausência de segundo membro autorizado em Imersão Teste; roteiro documentado, sem criar acesso.
+
+# P3 — Confiabilidade da colaboração
+- [x] Salas do piloto: reunião 6, diretorias e cabine com ocupante único; entrada explícita.
+- [x] Convites restritos à chamada, validade/destino e revogação; autorização e isolamento no servidor.
+- [x] Cancelar/timeout, reconfirmação de acesso e expiração de presença/ocupação implementados.
+- [x] 67 testes e negativas reais de banco; regressões de regras chat/avatar/IA/ensino/Stripe passaram.
+- [x] Evidências e roteiro em docs/p3-delivery.md; sem convites reais, gravação, produção ou publicação.
+- [ ] Piloto 2–3 pessoas: aguarda contas autorizadas e redes/dispositivos reais; LiveKit não conectou no sandbox. Testar mídia, isolamento real, ejeção, câmera e reconexão.
+- [ ] Piloto 4–6: bloqueado até estabilidade comprovada da rodada inicial; nenhuma capacidade homologada.

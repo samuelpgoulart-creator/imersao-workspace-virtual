@@ -472,8 +472,10 @@ export type Database = {
       }
       invitations: {
         Row: {
+          accepted_by: string | null
           created_at: string
           created_by: string
+          destination_room_key: string | null
           email: string
           expires_at: string
           id: string
@@ -485,8 +487,10 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          accepted_by?: string | null
           created_at?: string
           created_by: string
+          destination_room_key?: string | null
           email: string
           expires_at: string
           id?: string
@@ -498,8 +502,10 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          accepted_by?: string | null
           created_at?: string
           created_by?: string
+          destination_room_key?: string | null
           email?: string
           expires_at?: string
           id?: string
@@ -1142,6 +1148,35 @@ export type Database = {
           },
         ]
       }
+      office_booth_occupancy: {
+        Row: {
+          expires_at: string
+          session_id: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          expires_at: string
+          session_id: string
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          expires_at?: string
+          session_id?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "office_booth_occupancy_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           appearance_key: string
@@ -1582,6 +1617,18 @@ export type Database = {
         Returns: string
       }
       create_project: { Args: { _name: string; _ws: string }; Returns: string }
+      create_room_invitation: {
+        Args: {
+          _email: string
+          _room: string
+          _ttl_hours?: number
+          _ws: string
+        }
+        Returns: {
+          invitation_id: string
+          token: string
+        }[]
+      }
       create_task: {
         Args: {
           _assignee: string
@@ -1668,6 +1715,20 @@ export type Database = {
         }[]
       }
       mode_enabled: { Args: { _mode: string; _ws: string }; Returns: boolean }
+      my_invitation_destination: {
+        Args: { _token: string }
+        Returns: {
+          room_key: string
+          workspace_id: string
+        }[]
+      }
+      office_call_access: {
+        Args: { _claim?: boolean; _room: string; _session: string; _ws: string }
+        Returns: {
+          call_role: Database["public"]["Enums"]["workspace_role"]
+          external_guest: boolean
+        }[]
+      }
       provision_workspace: {
         Args: {
           _name: string
@@ -1691,6 +1752,10 @@ export type Database = {
           _user: string
         }
         Returns: boolean
+      }
+      release_office_booth: {
+        Args: { _session: string; _ws: string }
+        Returns: undefined
       }
       remove_class_member: {
         Args: { _class: string; _user: string }

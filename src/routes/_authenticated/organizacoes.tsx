@@ -1,11 +1,13 @@
 import { useServerFn } from "@tanstack/react-start";
-import { removeMemberAndEject } from "@/lib/calls.functions";
+import { revokeInvitationAndEject, removeMemberAndEject } from "@/lib/calls.functions";
 import { getBillingStatus, openBillingPortal, reconcileBilling, startCheckout } from "@/lib/billing.functions";
 import { BILLING_PLAN, GRACE_DAYS, billingStatusLabel, formatBRL, monthlyTotalCents, seatsValid } from "@/modules/operations/billing";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 
+import { Button } from "@/components/ui/button";
+import { pilotCallRooms } from "@/modules/media/pilot";
 import type { OrganizationRole } from "@/domain/types";
 import { supabase } from "@/integrations/supabase/client";
 import { friendlyError } from "@/lib/errors";
@@ -246,6 +248,8 @@ function Invitations({ workspaceId, role }: { workspaceId: string; role: Organiz
   const qc = useQueryClient();
   const invites = useQuery(invitationsQuery(workspaceId));
   const [email, setEmail] = useState("");
+  const revokeFn = useServerFn(revokeInvitationAndEject);
+  const [destination, setDestination] = useState("");
   const [inviteRole, setInviteRole] = useState<OrganizationRole>("member");
   const [days, setDays] = useState(7);
   const [link, setLink] = useState<string | null>(null);
@@ -254,7 +258,9 @@ function Invitations({ workspaceId, role }: { workspaceId: string; role: Organiz
 
   const create = useMutation({
     mutationFn: async () => {
-      const { data, error } = await supabase.rpc("create_invitation", { _ws: workspaceId, _email: email, _role: inviteRole, _ttl_hours: days * 24 });
+      const { data, error } = destination
+        ? await supabase.rpc("create_room_invitation", { _ws: workspaceId, _email: email, _room: destination, _ttl_hours: days * 24 })
+        : await supabase.rpc("create_invitation", { _ws: workspaceId, _email: email, _role: inviteRole, _ttl_hours: days * 24 });
       if (error) throw error;
       const token = data?.[0]?.token;
       if (!token) throw new Error("forbidden");
@@ -269,8 +275,7 @@ function Invitations({ workspaceId, role }: { workspaceId: string; role: Organiz
   });
   const revoke = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.rpc("revoke_invitation", { _invitation_id: id });
-      if (error) throw error;
+      await revokeFn({ data: { invitationId: id } });
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["invitations", workspaceId] }),
     onError: (e) => setErr(friendlyError(e)),
@@ -280,7 +285,7 @@ function Invitations({ workspaceId, role }: { workspaceId: string; role: Organiz
     <>
       <h3 className="mt-8 text-lg">Convites</h3>
       <form
-        className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-end"
+        className="mt-3 grid gap-3 sm:grid-cols-2 sm:items-end"
         onSubmit={(e) => {
           e.preventDefault();
           setErr(null);
@@ -291,8 +296,14 @@ function Invitations({ workspaceId, role }: { workspaceId: string; role: Organiz
         <label className="text-sm">E-mail da pessoa
           <input type="email" required className={`${field} mt-1 w-full`} value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
+        <label className="text-sm">Destino
+          <select className={`${field} mt-1 block max-w-full`} value={destination} onChange={(e) => setDestination(e.target.value)}>
+            <option value="">Organização inteira</option>
+            {pilotCallRooms.map((room) => <option key={room.key} value={room.key}>Somente chamada · {room.name}</option>)}
+          </select>
+        </label>
         <label className="text-sm">Papel
-          <select className={`${field} mt-1 block`} value={inviteRole} onChange={(e) => setInviteRole(e.target.value as OrganizationRole)}>
+          <select className={`${field} mt-1 block`} disabled={Boolean(destination)} value={destination ? "guest" : inviteRole} onChange={(e) => setInviteRole(e.target.value as OrganizationRole)}>
             {roles.map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}
           </select>
         </label>
@@ -303,7 +314,7 @@ function Invitations({ workspaceId, role }: { workspaceId: string; role: Organiz
             <option value={30}>30 dias</option>
           </select>
         </label>
-        <button type="submit" className={btn} disabled={create.isPending}>Criar convite</button>
+        <Button variant="outline" type="submit" disabled={create.isPending}>Criar convite</Button>
       </form>
       {err && <p role="alert" className="mt-2 text-sm text-primary">{err}</p>}
       {link && (
@@ -323,9 +334,9 @@ function Invitations({ workspaceId, role }: { workspaceId: string; role: Organiz
             <li key={i.id} className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
               <div className="min-w-0">
                 <p className="truncate">{i.email} · {roleLabel[i.role as OrganizationRole]}</p>
-                <p className="text-xs text-muted-foreground">{state} · expira em {formatInTimeZone(i.expires_at)}</p>
+                <p className="text-xs text-muted-foreground">{state} · {i.destination_room_key ? `Somente chamada: ${pilotCallRooms.find((r) => r.key === i.destination_room_key)?.name ?? i.destination_room_key}` : "Organização inteira"} · expira em {formatInTimeZone(i.expires_at)}</p>
               </div>
-              {state === "Ativo" && <button type="button" className={btn} onClick={() => revoke.mutate(i.id)}>Revogar</button>}
+              {!i.revoked_at && new Date(i.expires_at).getTime() > Date.now() && <Button variant="outline" type="button" disabled={revoke.isPending} onClick={() => revoke.mutate(i.id)}>Revogar</Button>}
             </li>
           );
         })}

@@ -3,7 +3,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
 import type { Member } from "@/modules/organizations/workspaces";
-import { POSITION_EVENT, acceptPositionEvent, presenceMetaSchema, shouldSend, type PresenceMeta } from "@/modules/presence/position";
+import { POSITION_EVENT, acceptPositionEvent, presenceIsFresh, presenceMetaSchema, shouldSend, type PresenceMeta } from "@/modules/presence/position";
 
 import { avatarState } from "./avatar-state";
 import { remotes, upsertRemoteTarget } from "./remote-state";
@@ -51,10 +51,11 @@ export function useOfficeRealtime(opts: {
     const seq = new Map<string, number>();
     const presenceBySession = new Map<string, PresenceMeta>();
     const revisions = new Map<string, string>();
+    const legacyFirstSeen = new Map<string, number>();
     let mySeq = 0;
     let last: { x: number; z: number; h: number; at: number } | null = null;
     const initialRevision = getOfficeState().profile?.revision;
-    metaRef.current = { user_id: userId, session_id: sessionId, status: getOfficeState().status, ...(initialRevision ? { profile_revision: initialRevision } : {}) };
+    metaRef.current = { user_id: userId, session_id: sessionId, status: getOfficeState().status, seen_at: Date.now(), ...(initialRevision ? { profile_revision: initialRevision } : {}) };
     setOfficeState({ connection: "connecting", online: [] });
 
     const recompute = (state: Record<string, unknown[]>) => {
@@ -66,6 +67,9 @@ export function useOfficeRealtime(opts: {
           const parsed = presenceMetaSchema.safeParse(raw);
           if (!parsed.success) continue;
           const m = parsed.data;
+          if (!legacyFirstSeen.has(m.session_id)) legacyFirstSeen.set(m.session_id, Date.now());
+          const seenAt = m.seen_at ?? legacyFirstSeen.get(m.session_id) ?? 0;
+          if (!presenceIsFresh(seenAt, Date.now())) continue;
           if (!membersRef.current.has(m.user_id)) {
             unknown = true;
             continue;
@@ -118,7 +122,8 @@ export function useOfficeRealtime(opts: {
             if (everSubscribed) cbRef.current.onReconnect();
             everSubscribed = true;
           } else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") {
-            setOfficeState({ connection: navigator.onLine ? "reconnecting" : "offline" });
+            remotes.clear();
+            setOfficeState({ connection: navigator.onLine ? "reconnecting" : "offline", online: [] });
           }
         });
     })();
@@ -137,13 +142,25 @@ export function useOfficeRealtime(opts: {
       }
     }, 60);
 
-    const offline = () => setOfficeState({ connection: "offline" });
+    const heartbeat = window.setInterval(() => {
+      const ch = channelRef.current;
+      if (ch && getOfficeState().connection === "online" && metaRef.current) {
+        metaRef.current = { ...metaRef.current, seen_at: Date.now() };
+        void ch.track(metaRef.current);
+      }
+    }, 15_000);
+    const prune = window.setInterval(() => {
+      if (getOfficeState().connection === "online") recomputeRef.current?.();
+    }, 5_000);
+    const offline = () => { remotes.clear(); setOfficeState({ connection: "offline", online: [] }); };
     window.addEventListener("offline", offline);
 
     return () => {
       cancelled = true;
       recomputeRef.current = null;
       window.clearInterval(timer);
+      window.clearInterval(heartbeat);
+      window.clearInterval(prune);
       window.removeEventListener("offline", offline);
       const ch = channelRef.current;
       channelRef.current = null;
@@ -156,7 +173,7 @@ export function useOfficeRealtime(opts: {
   // Status change: re-track presence on the same channel.
   useEffect(() => {
     if (!metaRef.current) return;
-    metaRef.current = { ...metaRef.current, status, ...(revision ? { profile_revision: revision } : {}) };
+    metaRef.current = { ...metaRef.current, status, seen_at: Date.now(), ...(revision ? { profile_revision: revision } : {}) };
     const ch = channelRef.current;
     if (ch && getOfficeState().connection === "online") void ch.track(metaRef.current);
   }, [status, revision]);

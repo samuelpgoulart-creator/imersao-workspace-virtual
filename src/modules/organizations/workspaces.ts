@@ -97,7 +97,7 @@ export const invitationsQuery = (workspaceId: string) =>
     queryFn: async () => {
       const { data, error } = await supabase
         .from("invitations")
-        .select("id, email, role, expires_at, max_uses, use_count, revoked_at, created_at")
+        .select("id, email, role, expires_at, max_uses, use_count, revoked_at, created_at, destination_room_key, accepted_by")
         .eq("workspace_id", workspaceId)
         .order("created_at", { ascending: false })
         .limit(50);
