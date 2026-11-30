@@ -88,7 +88,19 @@ export interface LessonCall {
   autoJoin?: boolean;
 }
 
-export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptions = officeV1.rooms }: { workspaceId: string; role: OrganizationRole; defaultRoomKey: string; lesson?: LessonCall; roomOptions?: readonly { key: string; name: string }[] }) {
+interface CallPanelProps {
+  workspaceId: string;
+  role: OrganizationRole;
+  defaultRoomKey: string;
+  lesson?: LessonCall;
+  roomOptions?: readonly { key: string; name: string }[];
+  /** Office-only: successful authorization/connection precedes visual arrival. */
+  onConnected?: (roomKey: string) => boolean;
+  onActiveChange?: (active: boolean) => void;
+  onExpandedChange?: (expanded: boolean) => void;
+}
+
+export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptions = officeV1.rooms, onConnected, onActiveChange, onExpandedChange }: CallPanelProps) {
   const statusFn = useServerFn(getCallSetupStatus);
   const officeTokenFn = useServerFn(requestCallToken);
   const checkAccessFn = useServerFn(checkOfficeCallAccess);
@@ -98,7 +110,15 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
     lesson ? lessonTokenFn({ data: { lessonId: lesson.lessonId, groupId: lesson.groupId ?? null } }) : officeTokenFn(a);
   const setup = useQuery({ queryKey: ["call-setup"], queryFn: () => statusFn(), staleTime: 60_000 });
 
-  const [roomKey, setRoomKey] = useState(defaultRoomKey);
+  const validDefault = roomOptions.some((r) => r.key === defaultRoomKey) ? defaultRoomKey : "";
+  const [roomKey, setRoomKey] = useState(validDefault);
+  const chosenRoom = useRef(false);
+  const [expanded, setExpanded] = useState(false);
+  const expandButton = useRef<HTMLButtonElement>(null);
+  const callHeading = useRef<HTMLHeadingElement>(null);
+  // Refs keep UI callbacks current without restarting a connection or heartbeat.
+  const callbacks = useRef({ onConnected, onActiveChange, onExpandedChange });
+  callbacks.current = { onConnected, onActiveChange, onExpandedChange };
   const [phase, setPhase] = useState<Phase>("idle");
   const [msg, setMsg] = useState<string | null>(null);
   const [supported, setSupported] = useState<boolean | null>(null);
@@ -123,6 +143,21 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
   officeModeRef.current = !lesson;
 
   useEffect(() => {
+    if (phase === "idle" && !chosenRoom.current && !lesson) setRoomKey(validDefault);
+  }, [validDefault, phase, lesson]);
+  useEffect(() => {
+    callbacks.current.onActiveChange?.(phase !== "idle");
+  }, [phase]);
+  useEffect(() => {
+    callbacks.current.onExpandedChange?.(expanded);
+    if (expanded) callHeading.current?.focus({ preventScroll: true });
+  }, [expanded]);
+  useEffect(() => () => {
+    callbacks.current.onActiveChange?.(false);
+    callbacks.current.onExpandedChange?.(false);
+  }, []);
+
+  useEffect(() => {
     void import("livekit-client").then((lk) => setSupported(lk.isBrowserSupported()));
   }, []);
 
@@ -142,6 +177,8 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
     setTiles([]);
     setSharing(false);
     setPhase("idle");
+    chosenRoom.current = false;
+    setExpanded(false);
     setWantMic(false);
     setWantCam(false);
     if (note) setMsg(note);
@@ -209,6 +246,9 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
   };
 
   const openPreview = async () => {
+    if (!lesson && !roomOptions.some((r) => r.key === roomKey)) return;
+    callbacks.current.onActiveChange?.(true);
+    if (!lesson) setExpanded(true);
     setMsg(null);
     setPhase("preview");
     setWantMic(false);
@@ -293,6 +333,10 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
       await room.connect(res.url, res.token, { autoSubscribe: true, websocketTimeout: 10_000, peerConnectionTimeout: 10_000 });
       if (attempt !== generation.current || roomRef.current !== room) { await room.disconnect(true); return; }
       stopPreview(); // release the preview device; the call opens its own track
+      if (!lesson && callbacks.current.onConnected?.(roomKey) === false) {
+        await leave("A sala não tem uma chegada válida nesta planta. A chamada foi encerrada; confira a planta antes de tentar novamente.");
+        return;
+      }
       setPhase("connected");
       if (micId) await room.switchActiveDevice("audioinput", micId).catch(() => undefined);
       if (camId) await room.switchActiveDevice("videoinput", camId).catch(() => undefined);
@@ -302,9 +346,9 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
       if (wantCam) await room.localParticipant.setCameraEnabled(true).catch((e: unknown) => setMsg(describeMediaError(e)));
       refresh();
     } catch {
+      if (roomRef.current === room) roomRef.current = null;
       await room.disconnect(true);
       if (attempt !== generation.current) return;
-      roomRef.current = null;
       stopPreview();
       setWantMic(false);
       setWantCam(false);
@@ -350,18 +394,33 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
   }
 
   return (
-    <div className="space-y-3 text-sm">
+    <div
+      role={expanded ? "region" : undefined}
+      aria-label={expanded ? "Chamada ampliada" : undefined}
+      className={expanded ? "fixed inset-2 z-40 flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain rounded-lg border border-border bg-background p-4 shadow-2xl sm:inset-4" : "space-y-3 text-sm"}
+      onKeyDown={(e) => {
+        if (expanded && e.key === "Escape") {
+          e.preventDefault(); e.stopPropagation(); setExpanded(false);
+          expandButton.current?.focus({ preventScroll: true });
+        }
+      }}
+    >
+      {!lesson && phase !== "idle" && <div className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 bg-background pb-2">
+        <h4 ref={callHeading} tabIndex={-1} className="font-semibold outline-none">Chamada · {roomName}</h4>
+        <Button ref={expandButton} variant="outline" size="sm" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>{expanded ? "Voltar ao escritório" : "Ampliar chamada"}</Button>
+      </div>}
       {phase === "idle" && (
         <div className="space-y-2">
           {lesson ? <p className="font-semibold">{roomName}</p> : <label className="block">
             <span className="text-muted-foreground">Sala da chamada</span>
-            <select value={roomKey} onChange={(e) => setRoomKey(e.target.value)} className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5">
+            <select value={roomKey} onChange={(e) => { chosenRoom.current = true; setRoomKey(e.target.value); }} className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5">
+              <option value="">Selecione uma sala</option>
               {roomOptions.map((r) => (
                 <option key={r.key} value={r.key}>{r.name}</option>
               ))}
             </select>
           </label>}
-          <Button type="button" onClick={() => void openPreview()} className="rounded-md bg-primary px-3 py-1.5 font-semibold text-primary-foreground">
+          <Button type="button" disabled={supported !== true || (!lesson && !roomKey)} onClick={() => void openPreview()} className="rounded-md bg-primary px-3 py-1.5 font-semibold text-primary-foreground">
             Preparar chamada
           </Button>
         </div>
@@ -370,7 +429,7 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
       {(phase === "preview" || phase === "connecting") && (
         <div className="space-y-2">
           <p className="font-semibold">Prévia — {roomName}</p>
-          <div className="aspect-video overflow-hidden rounded-md bg-muted">
+          <div className="aspect-video w-full max-h-[40dvh] overflow-hidden rounded-md bg-muted">
             {previewCam ? <TrackView track={previewCam} muted /> : <p className="flex h-full items-center justify-center text-muted-foreground">Câmera desligada</p>}
           </div>
           <label className="block">
@@ -405,15 +464,16 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
       )}
 
       {(phase === "connected" || phase === "reconnecting") && (
-        <div className="space-y-2">
+        <div className={expanded ? "flex min-h-0 flex-1 flex-col gap-3" : "space-y-2"}>
           <p className="font-semibold">
             Em chamada — {roomName} · {tiles.length} {tiles.length === 1 ? "pessoa" : "pessoas"}
           </p>
           {phase === "reconnecting" && <p role="status" className="rounded-md border border-border px-2 py-1">Reconectando… a rede está instável.</p>}
-          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Participantes da chamada">
+          <ul className={expanded ? "grid min-h-0 flex-1 auto-rows-min gap-3 overflow-y-auto" : "grid gap-2"}
+            style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 22rem), 1fr))" }} aria-label="Participantes da chamada">
             {tiles.map((t) => (
-              <li key={t.key} className={`overflow-hidden rounded-md border ${t.speaking ? "border-primary" : "border-border"}`}>
-                <div className="aspect-video bg-muted">
+              <li key={t.key} style={t.screen ? { gridColumn: "1 / -1" } : undefined} className={`min-w-0 overflow-hidden rounded-md border ${t.speaking ? "border-primary" : "border-border"}`}>
+                <div className={`${expanded ? "max-h-[calc(100dvh-17rem)] min-h-36" : ""} aspect-video w-full bg-muted`}>
                   {t.screen ? <TrackView track={t.screen} /> : t.video ? <TrackView track={t.video} /> : <p className="flex h-full items-center justify-center text-muted-foreground">Sem vídeo</p>}
                 </div>
                 {t.audio && <TrackView track={t.audio} />}
@@ -424,7 +484,7 @@ export function CallPanel({ workspaceId, role, defaultRoomKey, lesson, roomOptio
               </li>
             ))}
           </ul>
-          <div className="flex flex-wrap gap-2">
+          <div className="sticky bottom-0 flex shrink-0 flex-wrap gap-2 bg-background py-2">
             <Button variant="outline" type="button" aria-pressed={me?.micOn ?? false} onClick={() => void toggle("mic")} className="rounded-md border border-border px-3 py-1.5">
               {me?.micOn ? "Desligar microfone" : "Ligar microfone"}
             </Button>

@@ -1,3 +1,4 @@
+import { sceneSeats, seatFootprint } from "@/modules/spaces/scene-layout";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
@@ -143,14 +144,15 @@ function Furniture() {
   const { furniture: officeFurniture, plants, desks, seats } = useScene();
   const deskTops = officeFurniture.filter((f) => f.kind === "desk" || f.kind === "table").map((f) => ({ rect: f.rect, height: 0.12, y: f.height - 0.12 }));
   const legs = officeFurniture.filter((f) => f.kind === "desk" || f.kind === "table").flatMap((f) => [f.rect.min.x + 0.15, f.rect.max.x - 0.3].map((x) => ({ rect: { min: { x, z: f.rect.min.z + 0.15 }, max: { x: x + 0.15, z: f.rect.max.z - 0.15 } }, height: f.height - 0.12 })));
-  const chairs = [...(desks?.map((d) => ({ x: d.position.x, z: d.position.z + 0.85 })) ?? []), ...(seats ?? [])];
+  const chairs = sceneSeats({ desks, seats });
   return (
     <group>
       <Blocks items={[...deskTops, ...legs, ...officeFurniture.filter((f) => f.kind === "bench")]} material={wood} />
       <Blocks items={officeFurniture.filter((f) => f.kind === "sofa")} material={fabric} />
       <Blocks items={officeFurniture.filter((f) => f.kind === "platform")} material={platform} />
-      <Blocks items={chairs.map((p) => ({ rect: { min: { x: p.x - 0.3, z: p.z - 0.3 }, max: { x: p.x + 0.3, z: p.z + 0.3 } }, height: 0.45 }))} material={fabric} />
-      <Blocks items={chairs.map((p) => ({ rect: { min: { x: p.x - 0.3, z: p.z + 0.2 }, max: { x: p.x + 0.3, z: p.z + 0.3 } }, height: 0.45, y: 0.45 }))} material={fabric} />
+      <Blocks items={chairs.map((p) => ({ rect: seatFootprint(p), height: 0.1, y: 0.4 }))} material={fabric} />
+      <Blocks items={chairs.filter((p) => p.kind !== "stool").map((p) => ({ rect: { min: { x: p.x - 0.3, z: p.z + (p.facing === "south" ? -0.3 : 0.2) }, max: { x: p.x + 0.3, z: p.z + (p.facing === "south" ? -0.2 : 0.3) } }, height: 0.45, y: 0.5 }))} material={fabric} />
+      <Blocks items={chairs.flatMap((p) => [-0.23, 0.15].flatMap((dx) => [-0.23, 0.15].map((dz) => ({ rect: { min: { x: p.x + dx, z: p.z + dz }, max: { x: p.x + dx + 0.08, z: p.z + dz + 0.08 } }, height: 0.4 }))))} material={wood} />
       <Blocks items={desks?.map((d) => ({ rect: { min: { x: d.position.x - 0.3, z: d.position.z - 0.2 }, max: { x: d.position.x + 0.3, z: d.position.z - 0.12 } }, height: 0.45, y: 0.75 })) ?? []} material={monitor} />
       {plants.map(([x, z], i) => (
         <mesh key={i} geometry={pedestal} material={plant} position={[x ?? 0, 0.45, z ?? 0]} scale={[1, 1.4, 1]} castShadow />

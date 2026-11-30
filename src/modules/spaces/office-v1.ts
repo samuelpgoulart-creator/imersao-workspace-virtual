@@ -1,3 +1,4 @@
+import { seatFootprint, type SceneSeat } from "./scene-layout";
 import type { LayoutTemplate, Rect } from "@/domain/types";
 
 const r = (x1: number, z1: number, x2: number, z2: number): Rect => ({
@@ -39,6 +40,19 @@ export const officeFurniture: import("./scene-layout").SceneLayout["furniture"] 
   { key: "xr-bench", kind: "bench", rect: r(2, -9, 4, -8), height: 0.45 },
 ];
 
+export const officeSeats: readonly SceneSeat[] = [
+  { x: -10, z: 8.8, furnitureKey: "reception-desk" },
+  { x: -2, z: 3.2, furnitureKey: "ops-desk-1", facing: "south" },
+  { x: 2, z: 3.2, furnitureKey: "ops-desk-2", facing: "south" },
+  { x: -2, z: 9.25, furnitureKey: "ops-desk-3" },
+  { x: 2, z: 9.25, furnitureKey: "ops-desk-4" },
+  ...[-10, -7.5, -5].flatMap((x): SceneSeat[] => [
+    { x, z: -6.8, furnitureKey: "meeting-table", facing: "south" },
+    { x, z: -2.2, furnitureKey: "meeting-table" },
+  ]),
+  { x: 3, z: -7.2, furnitureKey: "xr-bench", kind: "stool" },
+];
+
 export const officeV1: LayoutTemplate = {
   schemaVersion: 1,
   templateKey: "office-v1",
@@ -52,7 +66,7 @@ export const officeV1: LayoutTemplate = {
     { key: "meeting", name: "Reunião", kind: "meeting", area: r(-15, -10, 0, 2), spawn: { x: -7.5, z: -1 } },
     { key: "xr_lab", name: "Laboratório XR", kind: "xr_lab", area: r(0, -10, 15, 2), spawn: { x: 4, z: -1 } },
   ],
-  obstacles: [...officeWalls, ...officeFurniture.map((f) => f.rect)],
+  obstacles: [...officeWalls, ...officeFurniture.map((f) => f.rect), ...officeSeats.map(seatFootprint)],
   workstations: [
     { key: "reception-info", label: "Balcão da recepção", kind: "info", position: { x: -10, z: 6.3 } },
     { key: "agent-projects", label: "Agente de Projetos", kind: "agent", position: { x: -4, z: 9.2 } },
@@ -75,5 +89,6 @@ export const officeScene: import("./scene-layout").SceneLayout = {
   layout: officeV1,
   walls: officeWalls,
   furniture: officeFurniture,
+  seats: officeSeats,
   plants: [[-14.3, 9.3], [14.3, 9.3], [-0.8, -9.3], [14.3, -9.3]],
 };
