@@ -1,5 +1,5 @@
 import type { LayoutTemplate, Rect, Vec2 } from "@/domain/types";
-import type { SceneLayout } from "./scene-layout";
+import { sceneSeats, seatFootprint, type SceneLayout, type SceneSeat } from "./scene-layout";
 
 const rect = (x: number, z: number, w: number, d: number): Rect => ({ min: { x, z }, max: { x: x + w, z: z + d } });
 type HqRoom = LayoutTemplate["rooms"][number] & { description: string; expansion?: boolean };
@@ -67,7 +67,22 @@ furniture.push(
 );
 for (let i = 0; i < 6; i++) furniture.push({ key: `booth-${i + 1}`, kind: "bench", rect: rect(-15 + i * 2.5, 29, 1.5, 2), height: 1.1 });
 
-export const hqMeetingSeats: readonly Vec2[] = Array.from({ length: 6 }, (_, i) => ({ x: 8.8 + (i % 3) * 2.1, z: i < 3 ? 14.1 : 18.1 }));
+export const hqMeetingSeats: readonly SceneSeat[] = Array.from({ length: 6 }, (_, i) => ({ x: 8.8 + (i % 3) * 2.1, z: i < 3 ? 14.1 : 18.1, furnitureKey: "meeting-table", facing: i < 3 ? "south" : "north" }));
+export const hqSeats: readonly SceneSeat[] = [
+  ...hqMeetingSeats,
+  { x: -27, z: 13.2, furnitureKey: "reception-desk", facing: "south" },
+  ...[{ key: "samuel-desk", x: -16 }, { key: "gabriel-desk", x: -4 }].flatMap(({key, x}): SceneSeat[] => [
+    { x, z: 13.2, furnitureKey: key, facing: "south" },
+    { x: x - 1, z: 16.3, furnitureKey: key },
+    { x: x + 1, z: 16.3, furnitureKey: key },
+  ]),
+  ...[23, 26, 29].map((x): SceneSeat => ({ x, z: 15.05, furnitureKey: "maker-bench", kind: "stool" })),
+  ...[22, 24, 26].flatMap((x): SceneSeat[] => [
+    { x, z: 29.2, furnitureKey: "cafeteria-table", facing: "south" },
+    { x, z: 32.3, furnitureKey: "cafeteria-table" },
+  ]),
+  ...Array.from({length: 6}, (_, i): SceneSeat => ({ x: -14.25 + i * 2.5, z: 31.8, furnitureKey: `booth-${i+1}` })),
+];
 const walls: Rect[] = hqRooms.flatMap((r) => {
   const { min, max } = r.area;
   const door = r.spawn.x;
@@ -77,7 +92,7 @@ const walls: Rect[] = hqRooms.flatMap((r) => {
 export const imersaoHqV1: LayoutTemplate = {
   schemaVersion: 1, templateKey: "imersao-hq-v1", mode: "work", bounds: rect(-34, -26, 68, 74),
   entryPoints: [{ x: -27, z: 22.5 }], rooms: hqRooms,
-  obstacles: [...walls, ...furniture.map((f) => f.rect), ...hqMeetingSeats.map((p) => rect(p.x - 0.3, p.z - 0.3, 0.6, 0.6))],
+  obstacles: [...walls, ...furniture.map((f) => f.rect), ...sceneSeats({ desks: hqDesks, seats: hqSeats }).map(seatFootprint)],
   workstations: [
     { key: "reception-info", label: "Balcão da recepção", kind: "info", position: { x: -27, z: 17 } },
     { key: "agent-projects", label: "Agente de Projetos", kind: "agent", position: { x: -30, z: 3.5 } },
@@ -88,5 +103,5 @@ export const imersaoHqV1: LayoutTemplate = {
   ],
 };
 
-export const imersaoHqScene: SceneLayout = { layout: imersaoHqV1, walls, furniture, plants: [[-33, 26], [33, 26]], desks: hqDesks, seats: hqMeetingSeats, label: "Sede Empresarial" };
+export const imersaoHqScene: SceneLayout = { layout: imersaoHqV1, walls, furniture, plants: [[-33, 26], [33, 26]], desks: hqDesks, seats: hqSeats, label: "Sede Empresarial" };
 export const hqRoomDescriptions = Object.fromEntries(hqRooms.map((r) => [r.key, r.description]));

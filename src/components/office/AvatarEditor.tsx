@@ -12,14 +12,14 @@ import { appearancePresets, resolveAppearance } from "./appearances";
 import { setOfficeState, useOffice } from "./store";
 
 /** Inspectable DOM preview stays available when WebGL is suspended/unavailable. */
-function Preview({ name, config }: { name: string; config: AvatarConfig }) {
+export function Preview({ name, config, allow3D = true }: { name: string; config: AvatarConfig; allow3D?: boolean }) {
   const palette = appearancePresets.find((p) => p.key === config.palette)?.appearance;
   const skin = sceneMaterials.avatarSkin[config.skin];
   const hair = sceneMaterials.avatarHair[config.hairColor];
   const [gl, setGl] = useState(false);
-  useEffect(() => { try { const c = document.createElement("canvas"); setGl(Boolean(c.getContext("webgl2") ?? c.getContext("webgl"))); } catch { setGl(false); } }, []);
+  useEffect(() => { if (!allow3D) { setGl(false); return; } try { const c = document.createElement("canvas"); setGl(Boolean(c.getContext("webgl2") ?? c.getContext("webgl"))); } catch { setGl(false); } }, [allow3D]);
   return <figure className="flex flex-col items-center justify-center gap-3 rounded-md bg-secondary p-4" aria-label="Prévia do avatar">
-    {gl ? <Suspense fallback={<div className="h-44 w-40" />}><AvatarPreview3D appearance={resolveAppearance(config.palette, config)} /></Suspense> :
+    {allow3D && gl ? <Suspense fallback={<div className="h-44 w-40" />}><AvatarPreview3D appearance={resolveAppearance(config.palette, config)} /></Suspense> :
     <svg viewBox="0 0 180 200" className="h-44 w-40" role="img" aria-label={`${name || "Seu avatar"}, ${config.outfit === "jacket" ? "jaqueta" : "camiseta"}, ${config.accessory === "glasses" ? "com óculos" : "sem acessório"}`}>
       <path d="M52 120 Q90 97 128 120 L141 180 L39 180Z" fill={palette?.bodyColor} />
       <path d="M78 112 L102 112 L100 176 L80 176Z" fill={config.outfit === "jacket" ? palette?.accentColor : palette?.bodyColor} />
@@ -35,7 +35,7 @@ function Preview({ name, config }: { name: string; config: AvatarConfig }) {
   </figure>;
 }
 
-export function AvatarEditor({ userId, onClose }: { userId: string; onClose: () => void }) {
+export function AvatarEditor({ userId, onClose, allow3D = true }: { userId: string; onClose: () => void; allow3D?: boolean }) {
   const current = useOffice((s) => s.profile);
   const [name, setName] = useState(current?.displayName ?? "");
   const [config, setConfig] = useState(() => normalizeAvatarConfig(current?.appearance.config, current?.appearanceKey ?? "terracota"));
@@ -68,7 +68,7 @@ export function AvatarEditor({ userId, onClose }: { userId: string; onClose: () 
       <DialogDescription>Personalize como você aparece no escritório.</DialogDescription>
       <form onSubmit={submit} className="grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="flex flex-col items-center gap-3 rounded-lg bg-secondary p-4 md:self-start">
-          <Preview name={name} config={config} />
+          <Preview name={name} config={config} allow3D={allow3D} />
           <p className="text-xs text-muted-foreground">Prévia das suas alterações</p>
           <Button type="button" variant="outline" disabled={saving} onClick={restore}>Restaurar padrão</Button>
         </div>
