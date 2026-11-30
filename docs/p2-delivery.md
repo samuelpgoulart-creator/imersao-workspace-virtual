@@ -57,3 +57,4 @@ Executar o roteiro quando houver segundo membro autorizado e registrar atualiza�
 - Prévia do editor usa o mesmo `AvatarFigure` em vista de três quartos (`AvatarPreview3D`); sem WebGL, mantém a prévia SVG.
 - Catálogo, validação, persistência e sincronização inalterados. Sem animação de caminhada existente; nada novo de animação.
 - Pendente: verificação visual autenticada no navegador e teste com segundo usuário.
+- 2026-11-30: editor de avatar reorganizado conforme tela 05 do documento de propostas (prévia ao lado, tons de pele e cores em amostras, Salvar avatar). Catálogo, validação e persistência inalterados.

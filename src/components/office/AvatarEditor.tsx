@@ -58,28 +58,35 @@ export function AvatarEditor({ userId, onClose }: { userId: string; onClose: () 
     } catch { setError("Não foi possível salvar. Seu rascunho está preservado; tente novamente."); }
     finally { setSaving(false); }
   }
+  const restore = () => { setConfig(defaultAvatarConfig()); setName(current?.displayName ?? ""); setError(""); };
+  const sel = "mt-1 w-full rounded-md border border-input bg-background p-2";
+  const skins: [AvatarConfig["skin"], string][] = [["light", "Clara"], ["medium", "Média"], ["tan", "Morena"], ["deep", "Escura"]];
+  const swatch = "relative block h-9 w-9 cursor-pointer rounded-full border border-border has-[:checked]:ring-2 has-[:checked]:ring-foreground has-[:checked]:ring-offset-2 has-[:checked]:ring-offset-background has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-ring";
   return <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
-    <DialogContent className="max-h-[90dvh] w-[calc(100%-1rem)] max-w-2xl overflow-y-auto" onInteractOutside={(e) => e.preventDefault()}>
-      <DialogTitle>Editar avatar</DialogTitle>
-      <DialogDescription>Seu perfil</DialogDescription>
-      <form onSubmit={submit} className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-[180px_minmax(0,1fr)]">
+    <DialogContent className="max-h-[90dvh] w-[calc(100%-1rem)] max-w-4xl overflow-y-auto" onInteractOutside={(e) => e.preventDefault()}>
+      <DialogTitle className="font-heading text-2xl">Seu avatar</DialogTitle>
+      <DialogDescription>Personalize como você aparece no escritório.</DialogDescription>
+      <form onSubmit={submit} className="grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="flex flex-col items-center gap-3 rounded-lg bg-secondary p-4 md:self-start">
           <Preview name={name} config={config} />
-          <div className="space-y-3">
-            <label className="block text-sm">Nome de exibição<input autoFocus maxLength={40} className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2" value={name} onChange={(e) => setName(e.target.value)} /></label>
-            <label className="block text-sm">Pele<select aria-label="Pele" className="mt-1 w-full rounded-md border border-input bg-background p-2" value={config.skin} onChange={(e) => change("skin", e.target.value as AvatarConfig["skin"])}><option value="light">Clara</option><option value="medium">Média</option><option value="tan">Morena</option><option value="deep">Escura</option></select></label>
-            <label className="block text-sm">Penteado<select aria-label="Penteado" className="mt-1 w-full rounded-md border border-input bg-background p-2" value={config.hair} onChange={(e) => change("hair", e.target.value as AvatarConfig["hair"])}><option value="none">Sem cabelo</option><option value="short">Curto</option><option value="bob">Chanel</option><option value="bun">Coque</option></select></label>
-            <label className="block text-sm">Cor do cabelo<select aria-label="Cor do cabelo" className="mt-1 w-full rounded-md border border-input bg-background p-2" value={config.hairColor} onChange={(e) => change("hairColor", e.target.value as AvatarConfig["hairColor"])}><option value="black">Preto</option><option value="brown">Castanho</option><option value="blond">Loiro</option><option value="red">Ruivo</option></select></label>
+          <p className="text-xs text-muted-foreground">Prévia das suas alterações</p>
+          <Button type="button" variant="outline" disabled={saving} onClick={restore}>Restaurar padrão</Button>
+        </div>
+        <div className="min-w-0 space-y-4">
+          <label className="block text-sm">Nome de exibição<input autoFocus maxLength={40} className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2" value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <fieldset><legend className="mb-2 text-sm">Tom de pele</legend><div className="flex flex-wrap gap-3">{skins.map(([k, l]) => <label key={k} className={swatch} style={{ background: sceneMaterials.avatarSkin[k] }} title={l}><input type="radio" name="avatar-skin" value={k} aria-label={l} className="sr-only" checked={config.skin === k} onChange={() => change("skin", k)} /></label>)}</div></fieldset>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm">Penteado<select aria-label="Penteado" className={sel} value={config.hair} onChange={(e) => change("hair", e.target.value as AvatarConfig["hair"])}><option value="none">Sem cabelo</option><option value="short">Curto</option><option value="bob">Chanel</option><option value="bun">Coque</option></select></label>
+            <label className="block text-sm">Cor do cabelo<select aria-label="Cor do cabelo" className={sel} value={config.hairColor} onChange={(e) => change("hairColor", e.target.value as AvatarConfig["hairColor"])}><option value="black">Preto</option><option value="brown">Castanho</option><option value="blond">Loiro</option><option value="red">Ruivo</option></select></label>
+            <label className="block text-sm">Roupa<select aria-label="Roupa" className={sel} value={config.outfit} onChange={(e) => change("outfit", e.target.value as AvatarConfig["outfit"])}><option value="shirt">Camiseta</option><option value="jacket">Jaqueta</option></select></label>
+            <label className="block text-sm">Acessório<select aria-label="Acessório" className={sel} value={config.accessory} onChange={(e) => change("accessory", e.target.value as AvatarConfig["accessory"])}><option value="none">Nenhum</option><option value="glasses">Óculos</option></select></label>
           </div>
+          <fieldset><legend className="mb-2 text-sm">Cor da roupa</legend><div className="flex flex-wrap gap-3">{appearancePresets.map((p) => <label key={p.key} className={`${swatch} overflow-hidden`} title={p.label}><input type="radio" name="avatar-palette" value={p.key} aria-label={p.label} className="sr-only" checked={config.palette === p.key} onChange={() => change("palette", p.key as AvatarConfig["palette"])} />
+            <svg viewBox="0 0 36 36" className="h-full w-full rounded-full" aria-hidden="true"><rect width="22" height="36" fill={p.appearance.bodyColor} /><rect x="22" width="14" height="36" fill={p.appearance.accentColor} /></svg></label>)}</div>
+            <p className="mt-2 text-xs text-muted-foreground">{appearancePresets.find((p) => p.key === config.palette)?.label}</p></fieldset>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={saving} onClick={onClose}>Cancelar</Button><Button type="submit" disabled={saving}>{saving ? "Salvando…" : "Salvar avatar"}</Button></div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block text-sm">Roupa<select aria-label="Roupa" className="mt-1 w-full rounded-md border border-input bg-background p-2" value={config.outfit} onChange={(e) => change("outfit", e.target.value as AvatarConfig["outfit"])}><option value="shirt">Camiseta</option><option value="jacket">Jaqueta</option></select></label>
-          <label className="block text-sm">Acessório<select aria-label="Acessório" className="mt-1 w-full rounded-md border border-input bg-background p-2" value={config.accessory} onChange={(e) => change("accessory", e.target.value as AvatarConfig["accessory"])}><option value="none">Nenhum</option><option value="glasses">Óculos</option></select></label>
-        </div>
-        <fieldset><legend className="mb-2 text-sm">Cores da roupa · paletas</legend><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{appearancePresets.map((p) => <label key={p.key} className="flex cursor-pointer items-center gap-2 rounded-md border border-border p-2 text-sm"><input type="radio" name="avatar-palette" value={p.key} checked={config.palette === p.key} onChange={() => change("palette", p.key as AvatarConfig["palette"])} />
-          <svg width="22" height="18" aria-hidden="true"><rect width="12" height="18" fill={p.appearance.bodyColor} /><rect x="12" width="10" height="18" fill={p.appearance.accentColor} /></svg>{p.label}</label>)}</div></fieldset>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="ghost" disabled={saving} onClick={() => { setConfig(defaultAvatarConfig()); setName(current?.displayName ?? ""); setError(""); }}>Restaurar padrão</Button><Button type="button" variant="outline" disabled={saving} onClick={onClose}>Cancelar</Button><Button type="submit" disabled={saving}>{saving ? "Salvando…" : "Salvar"}</Button></div>
       </form>
     </DialogContent>
   </Dialog>;
