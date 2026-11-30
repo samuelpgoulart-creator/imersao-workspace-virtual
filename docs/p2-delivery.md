@@ -52,3 +52,8 @@ Tipos e registros de migração foram regenerados automaticamente. Sem criação
 
 ## Retomada
 Executar o roteiro quando houver segundo membro autorizado e registrar atualização remota/chamada real. Corrigir somente falhas reproduzidas de P2. P3, publicação e outros catálogos exigem nova aprovação.
+## Refinamento visual do avatar (P2)
+- `AvatarFigure` remodelado: proporções adultas, cabeça arredondada, olhos/nariz/boca discretos, tronco/mangas/calça distintos, mãos, calçados, óculos redondos no rosto, materiais foscos.
+- Prévia do editor usa o mesmo `AvatarFigure` em vista de três quartos (`AvatarPreview3D`); sem WebGL, mantém a prévia SVG.
+- Catálogo, validação, persistência e sincronização inalterados. Sem animação de caminhada existente; nada novo de animação.
+- Pendente: verificação visual autenticada no navegador e teste com segundo usuário.

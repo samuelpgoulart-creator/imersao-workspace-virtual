@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
+const AvatarPreview3D = lazy(() => import("./AvatarPreview3D"));
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,10 @@ function Preview({ name, config }: { name: string; config: AvatarConfig }) {
   const palette = appearancePresets.find((p) => p.key === config.palette)?.appearance;
   const skin = sceneMaterials.avatarSkin[config.skin];
   const hair = sceneMaterials.avatarHair[config.hairColor];
+  const [gl, setGl] = useState(false);
+  useEffect(() => { try { const c = document.createElement("canvas"); setGl(Boolean(c.getContext("webgl2") ?? c.getContext("webgl"))); } catch { setGl(false); } }, []);
   return <figure className="flex flex-col items-center justify-center gap-3 rounded-md bg-secondary p-4" aria-label="Prévia do avatar">
+    {gl ? <Suspense fallback={<div className="h-44 w-40" />}><AvatarPreview3D appearance={resolveAppearance(config.palette, config)} /></Suspense> :
     <svg viewBox="0 0 180 200" className="h-44 w-40" role="img" aria-label={`${name || "Seu avatar"}, ${config.outfit === "jacket" ? "jaqueta" : "camiseta"}, ${config.accessory === "glasses" ? "com óculos" : "sem acessório"}`}>
       <path d="M52 120 Q90 97 128 120 L141 180 L39 180Z" fill={palette?.bodyColor} />
       <path d="M78 112 L102 112 L100 176 L80 176Z" fill={config.outfit === "jacket" ? palette?.accentColor : palette?.bodyColor} />
@@ -26,7 +30,7 @@ function Preview({ name, config }: { name: string; config: AvatarConfig }) {
       {config.hair === "bun" && <circle cx="90" cy="29" r="15" fill={hair} />}
       <circle cx="79" cy="79" r="2.5" fill={sceneMaterials.glasses} /><circle cx="102" cy="79" r="2.5" fill={sceneMaterials.glasses} />
       {config.accessory === "glasses" && <g fill="none" stroke={sceneMaterials.glasses} strokeWidth="3"><rect x="67" y="71" width="23" height="17" rx="4" /><rect x="94" y="71" width="23" height="17" rx="4" /><path d="M90 77 H94" /></g>}
-    </svg>
+    </svg>}
     <figcaption className="max-w-full truncate text-sm font-medium">{compactAvatarName(name)}</figcaption>
   </figure>;
 }
