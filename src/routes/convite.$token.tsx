@@ -12,12 +12,12 @@ export const Route = createFileRoute("/convite/$token")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Convite · Imersão Workspace" },
-      { name: "description", content: "Aceite um convite privado para uma organização ou chamada no Imersão Workspace." },
+      { title: "Convite · SmartPlace" },
+      { name: "description", content: "Aceite um convite privado para uma organização ou chamada no SmartPlace." },
       { name: "robots", content: "noindex" },
       { name: "referrer", content: "no-referrer" },
-      { property: "og:title", content: "Convite · Imersão Workspace" },
-      { property: "og:description", content: "Convite privado para organização ou chamada autorizada." },
+      { property: "og:title", content: "Convite · SmartPlace" },
+      { property: "og:description", content: "Convite privado do SmartPlace para organização ou chamada autorizada." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

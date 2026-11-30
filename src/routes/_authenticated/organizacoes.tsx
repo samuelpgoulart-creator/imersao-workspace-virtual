@@ -27,10 +27,10 @@ import {
 export const Route = createFileRoute("/_authenticated/organizacoes")({
   head: () => ({
     meta: [
-      { title: "Organizações · Imersão Workspace" },
-      { name: "description", content: "Escolha, crie e administre suas organizações." },
-      { property: "og:title", content: "Organizações · Imersão Workspace" },
-      { property: "og:description", content: "Escolha, crie e administre suas organizações." },
+      { title: "Organizações · SmartPlace" },
+      { name: "description", content: "Escolha, crie e administre suas organizações no SmartPlace." },
+      { property: "og:title", content: "Organizações · SmartPlace" },
+      { property: "og:description", content: "Escolha, crie e administre suas organizações no SmartPlace." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -85,7 +85,7 @@ function Organizations() {
     <div className="min-h-screen">
       <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border px-6 py-3">
         <p className="min-w-0 truncate">
-          <Link to="/" className="font-heading font-semibold">Imersão Workspace</Link>
+          <Link to="/" className="font-heading font-semibold">SmartPlace</Link>
           <span className="text-muted-foreground"> · Organizações</span>
         </p>
         <div className="flex shrink-0 flex-wrap items-center gap-2">

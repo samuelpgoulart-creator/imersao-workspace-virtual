@@ -21,3 +21,7 @@
 - [x] Evidências e roteiro em docs/p3-delivery.md; sem convites reais, gravação, produção ou publicação.
 - [ ] Piloto 2–3 pessoas: aguarda contas autorizadas e redes/dispositivos reais; LiveKit não conectou no sandbox. Testar mídia, isolamento real, ejeção, câmera e reconexão.
 - [ ] Piloto 4–6: bloqueado até estabilidade comprovada da rodada inicial; nenhuma capacidade homologada.
+
+# Renomeação — SmartPlace
+- [x] Atualizar identificação, títulos, metadados, rodapé e nome exibido no faturamento; preservar empresa, visual, preferências e integrações.
+- [x] 67 testes passaram; títulos/metadados e telas públicas/autenticadas verificados no navegador. Evidências e retomada em docs/smartplace-rename.md; sem publicação.

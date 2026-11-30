@@ -144,7 +144,7 @@ function Header({ children, ctx }: { children?: ReactNode; ctx?: WorkspaceContex
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
         <p className="min-w-0 truncate">
           <Link to="/" className="font-heading font-semibold">
-            Imersão Workspace
+            SmartPlace
           </Link>
           <span className="text-muted-foreground"> · {ctx ? ctx.name : "Escritório"}</span>
         </p>

@@ -1,6 +1,6 @@
-# Imersão Workspace
+# SmartPlace
 
-Nome provisório. Plataforma web 3D da Imersão Virtual para trabalho colaborativo e ensino ao vivo.
+Plataforma web 3D da Imersão Virtual para trabalho colaborativo e ensino ao vivo.
 
 **Estado:** etapa 0 — shell da aplicação, tela inicial, tokens de marca e contratos de domínio. Sem backend, chamadas ou agentes.
 

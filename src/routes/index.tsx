@@ -7,15 +7,15 @@ import type { WorkspaceMode } from "@/domain/types";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Início · Imersão Workspace" },
+      { title: "Início · SmartPlace" },
       {
         name: "description",
-        content: "Escolha o modo do Imersão Workspace: Trabalho ou Ensino.",
+        content: "Escolha o modo do SmartPlace: Trabalho ou Ensino.",
       },
-      { property: "og:title", content: "Início · Imersão Workspace" },
+      { property: "og:title", content: "Início · SmartPlace" },
       {
         property: "og:description",
-        content: "Plataforma 3D da Imersão Virtual para trabalho colaborativo e ensino ao vivo.",
+        content: "SmartPlace, plataforma 3D da Imersão Virtual para trabalho colaborativo e ensino ao vivo.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -59,7 +59,7 @@ function Home() {
       <header className="border-b border-border">
         <div className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-6 py-4">
           <p className="min-w-0 truncate">
-            <span className="font-heading text-lg font-semibold">Imersão Workspace</span>
+            <span className="font-heading text-lg font-semibold">SmartPlace</span>
             <span className="text-muted-foreground"> · Imersão Virtual</span>
           </p>
           <span className="shrink-0 rounded-md border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">
@@ -154,7 +154,7 @@ function Home() {
 
       <footer className="border-t border-border">
         <p className="mx-auto max-w-5xl px-6 py-4 text-xs text-muted-foreground">
-          Imersão Workspace é um nome provisório · Imersão Virtual
+          SmartPlace · Uma plataforma da Imersão Virtual
         </p>
       </footer>
     </div>

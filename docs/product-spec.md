@@ -1,6 +1,6 @@
-# Imersão Workspace — Especificação do produto
+# SmartPlace — Especificação do produto
 
-Imersão Workspace é o nome provisório de uma plataforma da **Imersão Virtual** (empresa). A SmartView é plataforma da Imersão e não é afetada por este projeto.
+SmartPlace é uma plataforma da **Imersão Virtual** (empresa). A SmartView é plataforma da Imersão e não é afetada por este projeto.
 
 ## Missão
 Permitir que pessoas se encontrem, conversem, colaborem e acessem atividades e conteúdos em um ambiente 3D compreensível, no navegador, sem instalação. Agentes de IA entram depois, com resultados verificáveis.

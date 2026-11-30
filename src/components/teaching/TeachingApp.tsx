@@ -108,7 +108,7 @@ function TeachingShell({ ctx, userId, profile }: { ctx: WorkspaceContext; userId
       <header className="border-b border-border">
         <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
           <p className="min-w-0 truncate">
-            <span className="font-heading font-semibold">Imersão Workspace</span>
+            <span className="font-heading font-semibold">SmartPlace</span>
             <span className="text-muted-foreground"> · Ensino · {ctx.name}</span>
           </p>
           <nav className="flex shrink-0 gap-2">

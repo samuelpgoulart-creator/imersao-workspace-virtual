@@ -14,10 +14,10 @@ export const Route = createFileRoute("/entrar")({
   },
   head: () => ({
     meta: [
-      { title: "Entrar · Imersão Workspace" },
-      { name: "description", content: "Entre ou crie sua conta no Imersão Workspace." },
-      { property: "og:title", content: "Entrar · Imersão Workspace" },
-      { property: "og:description", content: "Entre ou crie sua conta no Imersão Workspace." },
+      { title: "Entrar · SmartPlace" },
+      { name: "description", content: "Entre ou crie sua conta no SmartPlace." },
+      { property: "og:title", content: "Entrar · SmartPlace" },
+      { property: "og:description", content: "Entre ou crie sua conta no SmartPlace." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -94,7 +94,7 @@ function SignIn() {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-border px-6 py-4">
-        <span className="font-heading font-semibold">Imersão Workspace</span>
+        <span className="font-heading font-semibold">SmartPlace</span>
         <span className="text-muted-foreground"> · Imersão Virtual</span>
       </header>
       <main className="mx-auto w-full max-w-sm flex-1 px-6 py-12">

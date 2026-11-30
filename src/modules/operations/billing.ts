@@ -5,7 +5,7 @@
  */
 export const BILLING_PLAN = {
   key: "stripe_per_member",
-  label: "Imersão Virtual Workspace",
+  label: "SmartPlace",
   productId: "prod_ViZ6UUA2oQSKox",
   priceId: "price_1Uh7ycFhxilbTdawSc83kib2",
   unitAmountCents: 3700,
