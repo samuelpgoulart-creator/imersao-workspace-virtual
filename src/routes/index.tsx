@@ -1,22 +1,27 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import {
+  ArrowRight,
+  BookOpen,
+  ChevronDown,
+  DoorOpen,
+  GraduationCap,
+  Keyboard,
+  LayoutList,
+  LockKeyhole,
+  MessageSquare,
+  UsersRound,
+} from "lucide-react";
 
-import { workspaceModeLabel } from "@/domain/labels";
-import type { WorkspaceMode } from "@/domain/types";
+const description =
+  "Conheça o SmartPlace, o escritório virtual da Imersão Virtual. A entrada é exclusiva para membros autorizados.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Início · SmartPlace" },
-      {
-        name: "description",
-        content: "Escolha o modo do SmartPlace: Trabalho ou Ensino.",
-      },
-      { property: "og:title", content: "Início · SmartPlace" },
-      {
-        property: "og:description",
-        content: "SmartPlace, plataforma 3D da Imersão Virtual para trabalho colaborativo e ensino ao vivo.",
-      },
+      { title: "SmartPlace · Escritório virtual da Imersão" },
+      { name: "description", content: description },
+      { property: "og:title", content: "SmartPlace · Escritório virtual da Imersão" },
+      { property: "og:description", content: description },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -24,139 +29,153 @@ export const Route = createFileRoute("/")({
   component: Home,
 });
 
-interface ModeOption {
-  mode: WorkspaceMode;
-  description: string;
-  available: boolean;
-}
-
-const modeOptions: readonly ModeOption[] = [
+const officeFeatures = [
   {
-    mode: "work",
-    description: "Escritório com recepção, operação, reunião, laboratório XR e lounge.",
-    available: true,
+    title: "Salas virtuais",
+    text: "Circule pelo escritório e encontre um espaço para se reunir.",
+    Icon: DoorOpen,
   },
   {
-    mode: "teaching",
-    description: "Campus com turmas, aulas, materiais e atividades. Grupos e palco ao vivo na etapa 5B.",
-    available: true,
+    title: "Presença da equipe",
+    text: "Veja quem está online na sua organização.",
+    Icon: UsersRound,
   },
-];
-
-const capabilities: readonly { label: string; state: string }[] = [
-  { label: "Contas e organizações", state: "Disponíveis: entre com sua conta" },
-  { label: "Presença e chat", state: "Disponíveis para membros da mesma organização" },
-  { label: "Chamadas", state: "Não configuradas" },
-  { label: "Agentes de IA", state: "Não conectados" },
-  { label: "Escritório 3D", state: "Disponível para membros da organização" },
-];
+  {
+    title: "Chat do escritório",
+    text: "Troque mensagens com a equipe no mesmo espaço.",
+    Icon: MessageSquare,
+  },
+] as const;
 
 function Home() {
-  const [selected, setSelected] = useState<WorkspaceMode>("work");
-
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b border-border">
-        <div className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-6 py-4">
-          <p className="min-w-0 truncate">
-            <span className="font-heading text-lg font-semibold">SmartPlace</span>
-            <span className="text-muted-foreground"> · Imersão Virtual</span>
-          </p>
-          <span className="shrink-0 rounded-md border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">
-            Versão piloto
-          </span>
+    <div className="smartplace-home min-h-screen">
+      <header className="border-b border-white/12">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-5 sm:px-8">
+          <img
+            src="/imersao-virtual-logo.png"
+            width={760}
+            height={251}
+            alt="Imersão Virtual"
+            className="my-5 h-auto w-32 shrink-0 sm:my-6 sm:w-40"
+          />
+          <nav aria-label="Modos do SmartPlace">
+            <Link
+              to="/ensino"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/20 px-2.5 text-sm font-medium hover:border-[var(--home-coral)] min-[360px]:px-3 sm:px-4"
+            >
+              <GraduationCap aria-hidden="true" className="hidden size-4 min-[360px]:block" />
+              Entrar no Ensino
+            </Link>
+          </nav>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-12 sm:py-16">
-        <h1 className="max-w-2xl text-3xl leading-tight sm:text-5xl">
-          Encontre pessoas, colabore e acesse seus conteúdos em um espaço compreensível.
-        </h1>
-        <p className="mt-4 max-w-2xl text-muted-foreground">
-          Versão em construção. Chamadas e agentes ainda não estão conectados.
-        </p>
-
-        <fieldset className="mt-12">
-          <legend className="font-heading text-xl font-semibold">Escolha o modo</legend>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            {modeOptions.map((option) => {
-              const isSelected = selected === option.mode;
-              const id = `mode-${option.mode}`;
-              return (
-                <label
-                  key={option.mode}
-                  htmlFor={id}
-                  className={[
-                    "block rounded-lg border bg-card p-5 transition-colors",
-                    option.available ? "cursor-pointer hover:border-primary" : "cursor-not-allowed opacity-70",
-                    isSelected ? "border-primary" : "border-border",
-                  ].join(" ")}
-                >
-                  <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
-                    <input
-                      id={id}
-                      type="radio"
-                      name="mode"
-                      value={option.mode}
-                      checked={isSelected}
-                      disabled={!option.available}
-                      onChange={() => setSelected(option.mode)}
-                      className="size-4 accent-primary"
-                    />
-                    <span className="min-w-0 font-heading text-lg font-semibold">
-                      {workspaceModeLabel[option.mode]}
-                    </span>
-                    <span className="shrink-0 rounded-md bg-secondary px-2 py-0.5 text-xs font-medium">
-                      {option.available ? (isSelected ? "Selecionado" : "Disponível") : "Futuro"}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-sm text-muted-foreground">{option.description}</p>
-                  {!option.available && (
-                    <p className="mt-2 text-sm text-muted-foreground">Previsto para a etapa 5.</p>
-                  )}
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
-
-        {selected === "work" && (
+      <main className="mx-auto grid max-w-6xl items-start gap-6 px-5 pt-10 pb-12 sm:px-8 sm:pt-14 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-x-14 lg:gap-y-10 lg:pt-20">
+        <div>
+          <p className="font-heading text-base font-semibold text-[var(--home-coral)]">
+            SmartPlace
+          </p>
+          <h1 className="mt-3 max-w-xl text-[clamp(2.125rem,5.4vw,3.75rem)] leading-[1.12] tracking-tight">
+            O escritório virtual da Imersão
+          </h1>
+          <p className="mt-5 max-w-lg text-base leading-relaxed text-white/80 sm:text-lg">
+            Encontre sua equipe, visite salas e converse em um escritório 3D que você acessa pelo
+            navegador.
+          </p>
+          <p className="mt-6 flex max-w-lg items-start gap-3 text-sm leading-relaxed">
+            <LockKeyhole
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-[var(--home-coral)]"
+            />
+            <span>
+              <strong className="font-semibold">Acesso exclusivo a membros autorizados.</strong>{" "}
+              Entre com sua conta e selecione sua organização.
+            </span>
+          </p>
           <Link
             to="/organizacoes"
-            className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-5 py-2.5 font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+            className="home-entry mt-6 inline-flex min-h-13 w-full items-center justify-center gap-3 rounded-lg px-5 py-3 font-heading text-base font-semibold sm:w-fit"
           >
             Entrar no escritório
+            <ArrowRight aria-hidden="true" className="size-5" />
           </Link>
-        )}
-        {selected === "teaching" && (
-          <Link
-            to="/ensino"
-            className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-5 py-2.5 font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Entrar no Ensino
-          </Link>
-        )}
+        </div>
 
-        <section aria-labelledby="status-heading" className="mt-12">
-          <h2 id="status-heading" className="text-xl">
-            Estado atual
+        <details className="group rounded-xl border border-white/15 lg:col-span-2 lg:row-start-2">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 font-heading text-sm font-semibold hover:bg-white/5 sm:px-5 [&::-webkit-details-marker]:hidden">
+            <BookOpen aria-hidden="true" className="size-5 shrink-0 text-[var(--home-coral)]" />
+            Guia de primeiros passos
+            <ChevronDown
+              aria-hidden="true"
+              className="ml-auto size-5 shrink-0 group-open:rotate-180"
+            />
+          </summary>
+          <div className="grid gap-6 border-t border-white/15 p-4 text-sm leading-relaxed sm:p-5 md:grid-cols-2 md:gap-10">
+            <section aria-labelledby="navigation-guide">
+              <h2 id="navigation-guide" className="flex items-center gap-2 text-base">
+                <Keyboard aria-hidden="true" className="size-5 shrink-0" />
+                No mapa 3D
+              </h2>
+              <ul className="mt-3 space-y-2 text-white/80">
+                <li>
+                  Use <kbd>W</kbd>, <kbd>A</kbd>, <kbd>S</kbd>, <kbd>D</kbd> ou as setas para andar.
+                </li>
+                <li>
+                  Pressione <kbd>E</kbd> ou <kbd>Espaço</kbd> para abrir uma estação próxima e{" "}
+                  <kbd>Esc</kbd> para fechá-la.
+                </li>
+                <li>
+                  Use <kbd>+</kbd> e <kbd>−</kbd> para ajustar o zoom, <kbd>C</kbd> para
+                  recentralizar e <kbd>M</kbd> para ver a planta.
+                </li>
+              </ul>
+            </section>
+            <section aria-labelledby="direct-mode-guide">
+              <h2 id="direct-mode-guide" className="flex items-center gap-2 text-base">
+                <LayoutList aria-hidden="true" className="size-5 shrink-0" />
+                No Modo direto
+              </h2>
+              <p className="mt-3 text-white/80">
+                Use o painel Modo direto para navegar pelo celular ou sem o mapa 3D.
+              </p>
+              <ul className="mt-3 space-y-2 text-white/80">
+                <li>
+                  <strong className="text-white">Espaço</strong> reúne salas e estações. Em{" "}
+                  <strong className="text-white">Áreas</strong>, selecione{" "}
+                  <strong className="text-white">Ir</strong> para visitar uma sala.
+                </li>
+                <li>
+                  Abra <strong className="text-white">Pessoas</strong> para ver quem está online ou{" "}
+                  <strong className="text-white">Chat</strong> para ler e enviar mensagens.
+                </li>
+              </ul>
+            </section>
+          </div>
+        </details>
+
+        <section
+          aria-labelledby="office-features"
+          className="rounded-2xl border border-white/12 bg-white/4 px-5 py-6 sm:px-7 lg:col-start-2 lg:row-start-1 lg:self-center"
+        >
+          <h2 id="office-features" className="text-xl">
+            O que você encontra
           </h2>
-          <dl className="mt-4 divide-y divide-border rounded-lg border border-border">
-            {capabilities.map((c) => (
-              <div key={c.label} className="grid gap-1 px-5 py-3 sm:grid-cols-[12rem_minmax(0,1fr)]">
-                <dt className="font-medium">{c.label}</dt>
-                <dd className="text-muted-foreground">{c.state}</dd>
-              </div>
+          <ul className="mt-2 divide-y divide-white/12">
+            {officeFeatures.map(({ title, text, Icon }) => (
+              <li key={title} className="flex items-start gap-4 py-4 last:pb-0">
+                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--home-purple)]">
+                  <Icon aria-hidden="true" className="size-5" />
+                </span>
+                <div>
+                  <h3 className="text-sm">{title}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-white/75">{text}</p>
+                </div>
+              </li>
             ))}
-          </dl>
+          </ul>
         </section>
       </main>
-
-      <footer className="border-t border-border">
-        <p className="mx-auto max-w-5xl px-6 py-4 text-xs text-muted-foreground">
-          SmartPlace · Uma plataforma da Imersão Virtual
-        </p>
-      </footer>
     </div>
   );
 }

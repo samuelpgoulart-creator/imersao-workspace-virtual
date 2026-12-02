@@ -120,6 +120,30 @@
   --sidebar-ring: var(--brand-coral);
 }
 
+/* Homepage palette from the November 2026 brand manual. */
+.smartplace-home {
+  --home-black: oklch(0.15907 0 0);
+  --home-coral: oklch(0.66919 0.21826 28.541);
+  --home-purple: oklch(0.48504 0.14481 315.073);
+  background-color: var(--home-black);
+}
+
+.smartplace-home .home-entry {
+  background-color: var(--home-coral);
+  color: var(--home-black);
+}
+
+.smartplace-home .home-entry:hover {
+  background-color: color-mix(in oklch, var(--home-coral) 88%, var(--brand-white));
+}
+
+.smartplace-home kbd {
+  border: 1px solid oklch(0.62675 0 0);
+  border-radius: 0.25rem;
+  padding: 0 0.25rem;
+  color: var(--brand-white);
+}
+
 @layer base {
   * {
     border-color: var(--color-border);
