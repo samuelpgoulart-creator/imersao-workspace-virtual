@@ -1,11 +1,12 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { CallPanel } from "@/components/office/CallPanel";
 import { pilotCallRooms } from "@/modules/media/pilot";
 import { supabase } from "@/integrations/supabase/client";
 import { friendlyError } from "@/lib/errors";
+import { guestEnter } from "@/lib/guest.functions";
 import { setActiveWorkspaceId } from "@/modules/organizations/workspaces";
 
 export const Route = createFileRoute("/convite/$token")({
@@ -37,6 +38,35 @@ function Invite() {
     void supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
   }, []);
 
+  const [guestName, setGuestName] = useState("");
+
+  async function enterGuest(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await guestEnter({ data: { token, name: guestName.trim() } });
+      if (!r.ok) {
+        setError(
+          r.reason === "account_exists"
+            ? "Este e-mail já tem conta. Use “Entrar para aceitar”."
+            : r.reason === "invalid"
+              ? "Este convite não permite entrada rápida ou expirou."
+              : "Não foi possível entrar agora. Tente novamente.",
+        );
+        return;
+      }
+      const { error: se } = await supabase.auth.setSession({ access_token: r.accessToken, refresh_token: r.refreshToken });
+      if (se) throw se;
+      const { data } = await supabase.auth.getUser();
+      setEmail(data.user?.email ?? null);
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function accept() {
     setBusy(true);
     setError(null);
@@ -63,8 +93,16 @@ function Invite() {
       {email === undefined && <p role="status" className="mt-4 text-muted-foreground">Carregando…</p>}
       {email === null && (
         <>
-          <p className="mt-4">Entre ou crie sua conta com o e-mail que recebeu o convite.</p>
-          <Link to="/entrar" search={{ next: `/convite/${token}` }} className="mt-6 inline-flex rounded-md bg-primary px-4 py-2 font-semibold text-primary-foreground">
+          <form onSubmit={(e) => void enterGuest(e)} className="mt-4 space-y-3 rounded-md border border-border p-4">
+            <h2 className="text-lg">Entrada rápida de convidado</h2>
+            <p className="text-sm text-muted-foreground">Para convites de chamada: informe seu nome e entre sem criar senha.</p>
+            <label htmlFor="guest-name" className="block text-sm font-medium">Seu nome</label>
+            <input id="guest-name" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={guestName} minLength={2} maxLength={40} onChange={(e) => setGuestName(e.target.value)} required />
+            <Button type="submit" disabled={busy}>{busy ? "Entrando…" : "Entrar como convidado"}</Button>
+            {error && <p role="alert" className="text-sm text-primary">{error}</p>}
+          </form>
+          <p className="mt-6 text-sm">Já tem conta ou recebeu convite para a organização?</p>
+          <Link to="/entrar" search={{ next: `/convite/${token}` }} className="mt-2 inline-flex rounded-md bg-primary px-4 py-2 font-semibold text-primary-foreground">
             Entrar para aceitar
           </Link>
         </>
