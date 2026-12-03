@@ -17,6 +17,7 @@ import { Route as AuthenticatedEnsinoRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedEscritorioRouteImport } from './routes/_authenticated/escritorio'
 import { Route as AuthenticatedOrganizacoesRouteImport } from './routes/_authenticated/organizacoes'
 import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
+import { Route as VisitaImersaoRouteImport } from './routes/visita.imersao'
 import { Route as ApiPublicAgentWorkerRouteImport } from './routes/api/public/agent-worker'
 import { Route as ApiPublicBillingReconcileRouteImport } from './routes/api/public/billing-reconcile'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
@@ -64,6 +65,11 @@ const ConviteTokenRoute = ConviteTokenRouteImport.update({
   path: '/convite/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VisitaImersaoRoute = VisitaImersaoRouteImport.update({
+  id: '/visita/imersao',
+  path: '/visita/imersao',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicAgentWorkerRoute = ApiPublicAgentWorkerRouteImport.update({
   id: '/api/public/agent-worker',
   path: '/api/public/agent-worker',
@@ -99,6 +105,7 @@ export interface FileRoutesByFullPath {
   '/escritorio': typeof AuthenticatedEscritorioRoute
   '/organizacoes': typeof AuthenticatedOrganizacoesRoute
   '/convite/$token': typeof ConviteTokenRoute
+  '/visita/imersao': typeof VisitaImersaoRoute
   '/api/public/agent-worker': typeof ApiPublicAgentWorkerRoute
   '/api/public/billing-reconcile': typeof ApiPublicBillingReconcileRoute
   '/api/public/health': typeof ApiPublicHealthRoute
@@ -113,6 +120,7 @@ export interface FileRoutesByTo {
   '/escritorio': typeof AuthenticatedEscritorioRoute
   '/organizacoes': typeof AuthenticatedOrganizacoesRoute
   '/convite/$token': typeof ConviteTokenRoute
+  '/visita/imersao': typeof VisitaImersaoRoute
   '/api/public/agent-worker': typeof ApiPublicAgentWorkerRoute
   '/api/public/billing-reconcile': typeof ApiPublicBillingReconcileRoute
   '/api/public/health': typeof ApiPublicHealthRoute
@@ -129,6 +137,7 @@ export interface FileRoutesById {
   '/_authenticated/escritorio': typeof AuthenticatedEscritorioRoute
   '/_authenticated/organizacoes': typeof AuthenticatedOrganizacoesRoute
   '/convite/$token': typeof ConviteTokenRoute
+  '/visita/imersao': typeof VisitaImersaoRoute
   '/api/public/agent-worker': typeof ApiPublicAgentWorkerRoute
   '/api/public/billing-reconcile': typeof ApiPublicBillingReconcileRoute
   '/api/public/health': typeof ApiPublicHealthRoute
@@ -145,6 +154,7 @@ export interface FileRouteTypes {
     | '/escritorio'
     | '/organizacoes'
     | '/convite/$token'
+    | '/visita/imersao'
     | '/api/public/agent-worker'
     | '/api/public/billing-reconcile'
     | '/api/public/health'
@@ -159,6 +169,7 @@ export interface FileRouteTypes {
     | '/escritorio'
     | '/organizacoes'
     | '/convite/$token'
+    | '/visita/imersao'
     | '/api/public/agent-worker'
     | '/api/public/billing-reconcile'
     | '/api/public/health'
@@ -174,6 +185,7 @@ export interface FileRouteTypes {
     | '/_authenticated/escritorio'
     | '/_authenticated/organizacoes'
     | '/convite/$token'
+    | '/visita/imersao'
     | '/api/public/agent-worker'
     | '/api/public/billing-reconcile'
     | '/api/public/health'
@@ -186,6 +198,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   EntrarRoute: typeof EntrarRoute
   ConviteTokenRoute: typeof ConviteTokenRoute
+  VisitaImersaoRoute: typeof VisitaImersaoRoute
   ApiPublicAgentWorkerRoute: typeof ApiPublicAgentWorkerRoute
   ApiPublicBillingReconcileRoute: typeof ApiPublicBillingReconcileRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
@@ -251,6 +264,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConviteTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/visita/imersao': {
+      id: '/visita/imersao'
+      path: '/visita/imersao'
+      fullPath: '/visita/imersao'
+      preLoaderRoute: typeof VisitaImersaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/agent-worker': {
       id: '/api/public/agent-worker'
       path: '/api/public/agent-worker'
@@ -311,6 +331,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   EntrarRoute: EntrarRoute,
   ConviteTokenRoute: ConviteTokenRoute,
+  VisitaImersaoRoute: VisitaImersaoRoute,
   ApiPublicAgentWorkerRoute: ApiPublicAgentWorkerRoute,
   ApiPublicBillingReconcileRoute: ApiPublicBillingReconcileRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
