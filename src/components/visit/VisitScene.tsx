@@ -3,12 +3,14 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect } from "react";
 import type { OrthographicCamera } from "three";
 
+import { VisitAvatar } from "./VisitAvatar";
 import type { Rect } from "@/domain/types";
-import { publicHq, publicVisitRooms, type VisitRoom } from "@/modules/spaces/imersao-public-visit";
+import { publicHq, publicVisitHighlights, type VisitRoom, type VisitWalk } from "@/modules/spaces/imersao-public-visit";
 import { sceneMaterials } from "@/scene/tokens";
 
 type VisitSceneProps = {
   selected: VisitRoom;
+  walk?: VisitWalk;
   onSelect: (room: VisitRoom) => void;
   onContextLost: () => void;
 };
@@ -34,14 +36,14 @@ function RectBox({ area, height, color, base = 0 }: { area: Rect; height: number
   return <Box at={[area.min.x + width / 2, base + height / 2, area.min.z + depth / 2]} size={[width, height, depth]} color={color} />;
 }
 
-function FitView({ onContextLost }: { onContextLost: () => void }) {
+function FitView({ onContextLost, walking }: { onContextLost: () => void; walking: boolean }) {
   const { camera, size, gl, invalidate } = useThree();
   useLayoutEffect(() => {
     const orthographic = camera as OrthographicCamera;
-    orthographic.zoom = Math.min(size.width / 110, size.height / 80);
+    orthographic.zoom = walking ? Math.min(size.width / 24, size.height / 24) : Math.min(size.width / 110, size.height / 80);
     orthographic.updateProjectionMatrix();
     invalidate();
-  }, [camera, invalidate, size.height, size.width]);
+  }, [camera, invalidate, size.height, size.width, walking]);
 
   useEffect(() => {
     const lost = (event: Event) => { event.preventDefault(); onContextLost(); };
@@ -51,7 +53,7 @@ function FitView({ onContextLost }: { onContextLost: () => void }) {
   return null;
 }
 
-export default function VisitScene({ selected, onSelect, onContextLost }: VisitSceneProps) {
+export default function VisitScene({ selected, onSelect, onContextLost, walk }: VisitSceneProps) {
   const { bounds, areas, walls, furniture, chairs, monitors, plants } = publicHq;
   return (
     <Canvas
@@ -65,11 +67,11 @@ export default function VisitScene({ selected, onSelect, onContextLost }: VisitS
       <color attach="background" args={[sceneMaterials.background]} />
       <hemisphereLight args={[sceneMaterials.skyLight, sceneMaterials.groundLight, 1.55]} />
       <directionalLight position={[8, 15, 6]} intensity={2.15} />
-      <FitView onContextLost={onContextLost} />
-      <OrbitControls target={[0, 0, centerZ]} enablePan={false} enableDamping={false} minPolarAngle={0.32} maxPolarAngle={1.15} minZoom={2} maxZoom={18} />
+      <FitView onContextLost={onContextLost} walking={Boolean(walk)} />
+      {!walk && <OrbitControls target={[0, 0, centerZ]} enablePan={false} enableDamping={false} minPolarAngle={0.32} maxPolarAngle={1.15} minZoom={2} maxZoom={18} />}
       <RectBox area={bounds} height={0.48} base={-0.52} color={sceneMaterials.floor} />
       {areas.map((area) => {
-        const room = publicVisitRooms.find(({ key }) => key === area.key);
+        const room = !walk && publicVisitHighlights.find(({ key }) => key === area.key);
         const color = sceneMaterials.zones[area.kind as keyof typeof sceneMaterials.zones] ?? sceneMaterials.floor;
         const key = area.area.min.x + ":" + area.area.min.z;
         if (!room) return <RectBox key={key} area={area.area} height={0.06} base={-0.06} color={color} />;
@@ -118,6 +120,7 @@ export default function VisitScene({ selected, onSelect, onContextLost }: VisitS
           </mesh>
         </group>
       ))}
+      {walk ? <VisitAvatar walk={walk} /> : <>
       <mesh position={[selected.spawn.x, 0.035, selected.spawn.z]} rotation-x={-Math.PI / 2}>
         <ringGeometry args={[0.95, 1.53, 40]} />
         <meshBasicMaterial color={sceneMaterials.highlight} />
@@ -126,6 +129,7 @@ export default function VisitScene({ selected, onSelect, onContextLost }: VisitS
         <sphereGeometry args={[0.53, 12, 8]} />
         <meshBasicMaterial color={sceneMaterials.monitor} />
       </mesh>
+      </>}
     </Canvas>
   );
 }

@@ -23,6 +23,7 @@ import { Route as ApiPublicBillingReconcileRouteImport } from './routes/api/publ
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicLivekitWebhookRouteImport } from './routes/api/public/livekit-webhook'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
+import { Route as VisitaImersaoEscritorioRouteImport } from './routes/visita.imersao_.escritorio'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -96,6 +97,11 @@ const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
   path: '/api/public/stripe-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VisitaImersaoEscritorioRoute = VisitaImersaoEscritorioRouteImport.update({
+  id: '/visita/imersao_/escritorio',
+  path: '/visita/imersao/escritorio',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -111,6 +117,7 @@ export interface FileRoutesByFullPath {
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/livekit-webhook': typeof ApiPublicLivekitWebhookRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
+  '/visita/imersao/escritorio': typeof VisitaImersaoEscritorioRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -126,6 +133,7 @@ export interface FileRoutesByTo {
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/livekit-webhook': typeof ApiPublicLivekitWebhookRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
+  '/visita/imersao/escritorio': typeof VisitaImersaoEscritorioRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -143,6 +151,7 @@ export interface FileRoutesById {
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/livekit-webhook': typeof ApiPublicLivekitWebhookRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
+  '/visita/imersao_/escritorio': typeof VisitaImersaoEscritorioRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -160,6 +169,7 @@ export interface FileRouteTypes {
     | '/api/public/health'
     | '/api/public/livekit-webhook'
     | '/api/public/stripe-webhook'
+    | '/visita/imersao/escritorio'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -175,6 +185,7 @@ export interface FileRouteTypes {
     | '/api/public/health'
     | '/api/public/livekit-webhook'
     | '/api/public/stripe-webhook'
+    | '/visita/imersao/escritorio'
   id:
     | '__root__'
     | '/'
@@ -191,6 +202,7 @@ export interface FileRouteTypes {
     | '/api/public/health'
     | '/api/public/livekit-webhook'
     | '/api/public/stripe-webhook'
+    | '/visita/imersao_/escritorio'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -204,6 +216,7 @@ export interface RootRouteChildren {
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicLivekitWebhookRoute: typeof ApiPublicLivekitWebhookRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
+  VisitaImersaoEscritorioRoute: typeof VisitaImersaoEscritorioRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -306,6 +319,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/visita/imersao_/escritorio': {
+      id: '/visita/imersao_/escritorio'
+      path: '/visita/imersao/escritorio'
+      fullPath: '/visita/imersao/escritorio'
+      preLoaderRoute: typeof VisitaImersaoEscritorioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -337,6 +357,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicLivekitWebhookRoute: ApiPublicLivekitWebhookRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
+  VisitaImersaoEscritorioRoute: VisitaImersaoEscritorioRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

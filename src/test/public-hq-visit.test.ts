@@ -2,16 +2,28 @@ import { describe, expect, it } from "vitest";
 
 import { compactOfficeScene } from "@/modules/spaces/compact-office-v1";
 import { imersaoHqV1 } from "@/modules/spaces/imersao-hq-v1";
-import { publicHq, publicVisitRooms } from "@/modules/spaces/imersao-public-visit";
-import { isBlocked, roomAt } from "@/modules/spaces/navigation";
+import { publicHq, publicVisitHighlights, publicVisitLayout, publicVisitRooms, visitReception } from "@/modules/spaces/imersao-public-visit";
+import { isBlocked, roomAt, step } from "@/modules/spaces/navigation";
 import { HQ_WORKSPACE_ID, resolveOfficeLayoutKey } from "@/modules/spaces/office-configuration";
 
 describe("public tour and workspace layout", () => {
-  it("copies the HQ plan with labels and arrival points only for the three public rooms", () => {
+  it("reuses the HQ geometry with public labels for every room", () => {
     expect(publicHq.areas.map(({ area }) => area)).toEqual(imersaoHqV1.rooms.map(({ area }) => area));
     expect(publicHq.areas.filter(({ key }) => key).map(({ key }) => key)).toEqual(["reception", "meeting", "lounge"]);
-    expect(publicVisitRooms.map(({ name }) => name)).toEqual(["Recepção", "Sala de reunião", "Lounge"]);
-    expect(JSON.stringify(publicHq)).not.toMatch(/samuel|gabriel|workstations|workspace|furnitureKey/i);
+    expect(publicVisitHighlights.map(({ name }) => name)).toEqual(["Recepção", "Sala de reunião", "Lounge"]);
+    expect(publicVisitRooms).toHaveLength(imersaoHqV1.rooms.length);
+    expect(JSON.stringify({ publicHq, publicVisitRooms })).not.toMatch(/samuel|gabriel|workstations|workspace|furnitureKey/i);
+  });
+
+  it("lets the public avatar move from a safe spawn in every room", () => {
+    for (const { key, spawn } of publicVisitRooms) {
+      expect(roomAt(publicVisitLayout, spawn)).toBe(key);
+      expect(isBlocked(publicVisitLayout, spawn), key).toBe(false);
+    }
+    const start = visitReception.spawn;
+    const moved = step(publicVisitLayout, start, { forward: 1, right: 1 }, 0.05);
+    expect(moved.z).toBeLessThan(start.z);
+    expect(isBlocked(publicVisitLayout, moved)).toBe(false);
   });
 
   it("preserves existing defaults, the explicit HQ configuration and stored choices", () => {

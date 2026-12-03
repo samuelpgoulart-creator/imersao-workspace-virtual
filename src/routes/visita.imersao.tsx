@@ -1,26 +1,26 @@
-import { ClientOnly, createFileRoute } from "@tanstack/react-router";
-import { Armchair, ArrowLeft, DoorOpen, Presentation } from "lucide-react";
-import { Component, Suspense, lazy, useCallback, useState, type ReactNode } from "react";
+import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
+import { Armchair, ArrowLeft, ArrowRight, DoorOpen, Presentation } from "lucide-react";
+import { Suspense, lazy, useCallback, useState } from "react";
 
-import { publicHq, publicVisitRooms, type VisitRoom } from "@/modules/spaces/imersao-public-visit";
-import { sceneMaterials } from "@/scene/tokens";
+import { publicVisitHighlights, type VisitRoom } from "@/modules/spaces/imersao-public-visit";
+import { FloorPlan, LoadingScene, mapUrl, SceneBoundary } from "@/components/visit/VisitViewport";
 
 const VisitScene = lazy(() => import("@/components/visit/VisitScene"));
 const roomIcons = { reception: DoorOpen, meeting: Presentation, lounge: Armchair };
-const mapUrl = "https://inovap.imersaovirtual.com/";
+
 
 export const Route = createFileRoute("/visita/imersao")({
   head: () => ({
     meta: [
       { title: "Visita à Imersão Virtual · SmartPlace" },
-      { name: "description", content: "Explore a Recepção, a Sala de reunião e o Lounge de uma versão pública da Sede Empresarial da Imersão Virtual." },
+      { name: "description", content: "Visite a Sede Empresarial da Imersão Virtual e explore seus ambientes com um avatar." },
     ],
   }),
   component: ImersaoVisit,
 });
 
 function ImersaoVisit() {
-  const [selected, setSelected] = useState<VisitRoom>(publicVisitRooms[0]!);
+  const [selected, setSelected] = useState<VisitRoom>(publicVisitHighlights[0]!);
   const [showFloorPlan, setShowFloorPlan] = useState(false);
   const showFallback = useCallback(() => setShowFloorPlan(true), []);
   const plan = <FloorPlan selected={selected} />;
@@ -39,8 +39,11 @@ function ImersaoVisit() {
         <div className="mb-4 space-y-2 pt-2 sm:mb-6 sm:pt-5">
           <h1 className="text-3xl leading-tight tracking-tight text-balance sm:text-5xl">Visita à Imersão Virtual</h1>
           <p className="max-w-2xl text-sm leading-relaxed text-white/80 sm:text-base">
-            Explore a Sede Empresarial em uma visita de demonstração. Escolha um ambiente na lista ou toque na planta.
+            Conheça a Sede Empresarial da Imersão Virtual. Entre como visitante e explore os ambientes com seu avatar.
           </p>
+          <Link to="/visita/imersao/escritorio" className="mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90 sm:w-auto">
+            Entrar no escritório <ArrowRight aria-hidden="true" className="size-4" />
+          </Link>
         </div>
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-5">
           <section aria-label="Planta do escritório de demonstração" className="relative min-h-64 overflow-hidden rounded-2xl border border-white/15 bg-[#15171b] sm:min-h-96 lg:min-h-[33rem]">
@@ -49,7 +52,7 @@ function ImersaoVisit() {
                 <div className="absolute inset-0">
                   <SceneBoundary fallback={plan}>
                     <Suspense fallback={<LoadingScene />}>
-                      <VisitScene selected={selected} onSelect={setSelected} onContextLost={showFallback} />
+                      <VisitScene selected={selected} onSelect={(room) => { if (publicVisitHighlights.includes(room)) setSelected(room); }} onContextLost={showFallback} />
                     </Suspense>
                   </SceneBoundary>
                 </div>
@@ -58,8 +61,8 @@ function ImersaoVisit() {
           </section>
           <div className="space-y-3 sm:space-y-4">
             <nav aria-label="Ambientes da visita" className="grid grid-cols-3 gap-2 lg:grid-cols-1">
-              {publicVisitRooms.map((room) => {
-                const Icon = roomIcons[room.key];
+              {publicVisitHighlights.map((room) => {
+                const Icon = roomIcons[room.key as keyof typeof roomIcons];
                 return (
                   <button
                     key={room.key}
@@ -83,43 +86,4 @@ function ImersaoVisit() {
       </main>
     </div>
   );
-}
-
-function LoadingScene() {
-  return <p role="status" className="absolute inset-0 grid place-items-center px-4 text-center text-sm text-muted-foreground">Carregando planta…</p>;
-}
-
-function FloorPlan({ selected }: { selected: VisitRoom }) {
-  const { min, max } = publicHq.bounds;
-  return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4">
-      <p className="text-sm text-muted-foreground">Planta em 2D</p>
-      <svg
-        role="img"
-        aria-label={`Planta da Sede Empresarial com destaque para ${selected.name}`}
-        viewBox={`${min.x} ${min.z} ${max.x - min.x} ${max.z - min.z}`}
-        className="h-full max-h-[26rem] w-full"
-      >
-        {publicHq.areas.map(({ area, kind, key }) => (
-          <rect
-            key={area.min.x + ":" + area.min.z}
-            x={area.min.x}
-            y={area.min.z}
-            width={area.max.x - area.min.x}
-            height={area.max.z - area.min.z}
-            fill={sceneMaterials.zones[kind as keyof typeof sceneMaterials.zones]}
-            opacity={key && key === selected.key ? 1 : 0.55}
-            stroke={key && key === selected.key ? "var(--brand-coral)" : "transparent"}
-            strokeWidth={1}
-          />
-        ))}
-      </svg>
-    </div>
-  );
-}
-
-class SceneBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
-  override state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  override render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
