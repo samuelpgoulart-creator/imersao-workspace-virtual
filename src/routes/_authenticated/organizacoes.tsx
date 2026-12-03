@@ -1,5 +1,6 @@
 import { useServerFn } from "@tanstack/react-start";
 import { revokeInvitationAndEject, removeMemberAndEject } from "@/lib/calls.functions";
+import { sendInvitationEmail } from "@/lib/invitation-email.functions";
 import { getBillingStatus, openBillingPortal, reconcileBilling, startCheckout } from "@/lib/billing.functions";
 import { BILLING_PLAN, GRACE_DAYS, billingStatusLabel, formatBRL, monthlyTotalCents, seatsValid } from "@/modules/operations/billing";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -234,7 +235,7 @@ function WorkspaceAdmin({ workspaceId, name, role, userId, onEnter }: { workspac
         })}
       </ul>
       {isManager && <Billing workspaceId={workspaceId} />}
-      {isManager && <Invitations workspaceId={workspaceId} role={role} />}
+      {isManager && <Invitations key={workspaceId} workspaceId={workspaceId} role={role} />}
       {role !== "owner" && (
         <button type="button" className={`${btn} mt-8`} onClick={() => window.confirm("Sair desta organização?") && leave.mutate()}>
           Sair desta organização
@@ -249,27 +250,37 @@ function Invitations({ workspaceId, role }: { workspaceId: string; role: Organiz
   const invites = useQuery(invitationsQuery(workspaceId));
   const [email, setEmail] = useState("");
   const revokeFn = useServerFn(revokeInvitationAndEject);
+  const sendFn = useServerFn(sendInvitationEmail);
   const [destination, setDestination] = useState("");
   const [inviteRole, setInviteRole] = useState<OrganizationRole>("member");
   const [days, setDays] = useState(7);
-  const [link, setLink] = useState<string | null>(null);
+  const [created, setCreated] = useState<{ invitationId: string; token: string; link: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const roles: OrganizationRole[] = role === "owner" ? ["admin", "member", "guest"] : ["member", "guest"];
 
+  const send = useMutation({
+    mutationFn: (invite: { invitationId: string; token: string }) =>
+      sendFn({ data: { invitationId: invite.invitationId, token: invite.token } }),
+  });
   const create = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (_sendEmail: boolean) => {
       const { data, error } = destination
         ? await supabase.rpc("create_room_invitation", { _ws: workspaceId, _email: email, _room: destination, _ttl_hours: days * 24 })
         : await supabase.rpc("create_invitation", { _ws: workspaceId, _email: email, _role: inviteRole, _ttl_hours: days * 24 });
       if (error) throw error;
-      const token = data?.[0]?.token;
-      if (!token) throw new Error("forbidden");
-      return `${window.location.origin}/convite/${token}`;
+      const invite = data?.[0];
+      if (!invite?.token) throw new Error("forbidden");
+      return {
+        invitationId: invite.invitation_id,
+        token: invite.token,
+        link: `${window.location.origin}/convite/${invite.token}`,
+      };
     },
-    onSuccess: (url) => {
-      setLink(url);
+    onSuccess: (invite, shouldEmail) => {
+      setCreated(invite);
       setEmail("");
       void qc.invalidateQueries({ queryKey: ["invitations", workspaceId] });
+      if (shouldEmail) send.mutate(invite);
     },
     onError: (e) => setErr(friendlyError(e)),
   });
@@ -280,6 +291,8 @@ function Invitations({ workspaceId, role }: { workspaceId: string; role: Organiz
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["invitations", workspaceId] }),
     onError: (e) => setErr(friendlyError(e)),
   });
+  const busy = create.isPending || send.isPending;
+  const emailStatus = send.isError ? "failed" : send.data;
 
   return (
     <>
@@ -288,9 +301,12 @@ function Invitations({ workspaceId, role }: { workspaceId: string; role: Organiz
         className="mt-3 grid gap-3 sm:grid-cols-2 sm:items-end"
         onSubmit={(e) => {
           e.preventDefault();
+          if (busy) return;
           setErr(null);
-          setLink(null);
-          create.mutate();
+          setCreated(null);
+          send.reset();
+          const submitter = (e.nativeEvent as SubmitEvent).submitter;
+          create.mutate(submitter?.getAttribute("value") !== "link");
         }}
       >
         <label className="text-sm">E-mail da pessoa
@@ -314,16 +330,29 @@ function Invitations({ workspaceId, role }: { workspaceId: string; role: Organiz
             <option value={30}>30 dias</option>
           </select>
         </label>
-        <Button variant="outline" type="submit" disabled={create.isPending}>Criar convite</Button>
+        <div className="flex flex-wrap gap-2 sm:col-span-2">
+          <Button type="submit" disabled={busy}>Criar e enviar por e-mail</Button>
+          <Button variant="outline" type="submit" value="link" disabled={busy}>Só gerar link</Button>
+        </div>
       </form>
       {err && <p role="alert" className="mt-2 text-sm text-primary">{err}</p>}
-      {link && (
+      {created && (
         <div role="status" className="mt-3 rounded-md border border-primary p-3 text-sm">
-          <p>Link do convite (aparece só agora; envie para a pessoa). Ele só funciona para o e-mail convidado.</p>
+          {send.isPending && <p>Enviando o convite…</p>}
+          {emailStatus === "sent" && <p>O serviço de e-mail aceitou o envio do convite.</p>}
+          {emailStatus === "not_configured" && <p>O envio por e-mail ainda não está configurado. Copie o link para enviar manualmente.</p>}
+          {emailStatus === "failed" && <p>O convite foi criado. Não foi possível confirmar o envio por e-mail.</p>}
+          {emailStatus === "unavailable" && <p>O envio requer um convite válido e acesso à administração da organização.</p>}
+          <p>Link individual do convite. Use apenas com a pessoa convidada.</p>
           <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-            <input readOnly aria-label="Link do convite" className={`${field} min-w-0`} value={link} onFocus={(e) => e.currentTarget.select()} />
-            <button type="button" className={btn} onClick={() => void navigator.clipboard.writeText(link)}>Copiar</button>
+            <input readOnly aria-label="Link do convite" className={`${field} min-w-0`} value={created.link} onFocus={(e) => e.currentTarget.select()} />
+            <button type="button" className={btn} onClick={() => void navigator.clipboard.writeText(created.link)}>Copiar</button>
           </div>
+          {emailStatus === "failed" && (
+            <Button className="mt-2" type="button" variant="outline" disabled={busy} onClick={() => send.mutate(created)}>
+              Tentar envio novamente
+            </Button>
+          )}
         </div>
       )}
       <ul className="mt-3 divide-y divide-border rounded-md border border-border text-sm">
