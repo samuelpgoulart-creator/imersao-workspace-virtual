@@ -123,18 +123,21 @@
 /* Homepage palette from the November 2026 brand manual. */
 .smartplace-home {
   --home-black: oklch(0.15907 0 0);
-  --home-coral: oklch(0.66919 0.21826 28.541);
-  --home-purple: oklch(0.48504 0.14481 315.073);
   background-color: var(--home-black);
 }
 
+.home-cover {
+  height: clamp(12rem, 24vw, 22rem);
+  background: url("/imersao-faixa-capa.jpg") center top / 100% 100% no-repeat;
+}
+
 .smartplace-home .home-entry {
-  background-color: var(--home-coral);
+  background-color: var(--brand-white);
   color: var(--home-black);
 }
 
 .smartplace-home .home-entry:hover {
-  background-color: color-mix(in oklch, var(--home-coral) 88%, var(--brand-white));
+  background-color: color-mix(in oklch, var(--brand-white) 88%, var(--home-black));
 }
 
 .smartplace-home kbd {

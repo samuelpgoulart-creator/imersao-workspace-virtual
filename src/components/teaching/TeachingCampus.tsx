@@ -27,8 +27,8 @@ const isTyping = (t: EventTarget | null) =>
 
 const stationHint: Record<string, string> = {
   "lesson-board": "Use a lista de aulas no modo direto para abrir a aula selecionada.",
-  "group-a": "Grupos ao vivo chegam na etapa 5B. Nenhum grupo ativo.",
-  "group-b": "Grupos ao vivo chegam na etapa 5B. Nenhum grupo ativo.",
+  "group-a": "Quando o professor ativar os grupos, acesse o seu pelo painel da aula ao vivo.",
+  "group-b": "Quando o professor ativar os grupos, acesse o seu pelo painel da aula ao vivo.",
   "lab-bench": "Nenhum conteúdo de laboratório vinculado.",
 };
 

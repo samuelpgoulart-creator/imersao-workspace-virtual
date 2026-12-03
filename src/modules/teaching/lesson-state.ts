@@ -32,6 +32,32 @@ export const transitionActionLabel: Record<LessonStatus, string> = {
 
 export type EntryStatus = "waiting" | "admitted" | "denied";
 
+export function selectFeaturedLesson<
+  T extends {
+    status: LessonStatus;
+    starts_at: string | null;
+    ends_at: string | null;
+    late_join: boolean;
+  },
+>(lessons: readonly T[], now: number): T | undefined {
+  const priority = (lesson: T) => {
+    if (lesson.status === "live") return lesson.late_join ? 0 : 2;
+    if (lesson.status === "open") return 1;
+    if (
+      lesson.status === "scheduled" &&
+      ((lesson.starts_at && Date.parse(lesson.starts_at) >= now) ||
+        (lesson.ends_at && Date.parse(lesson.ends_at) > now))
+    )
+      return 3;
+    return 4;
+  };
+  const start = (lesson: T) => (lesson.starts_at ? Date.parse(lesson.starts_at) : Infinity);
+
+  return lessons
+    .filter((lesson) => priority(lesson) < 4)
+    .sort((a, b) => priority(a) - priority(b) || start(a) - start(b))[0];
+}
+
 /** Mirrors request_lesson_entry: what a student gets when asking to enter. */
 export function entryOutcome(
   lesson: { status: LessonStatus; admissionMode: "waiting_room" | "direct"; lateJoin: boolean },

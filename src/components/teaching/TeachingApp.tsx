@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowRight, CalendarDays, GraduationCap } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { changeLessonStatus, removeClassMemberAndEject } from "@/lib/teaching.functions";
 import { friendlyError } from "@/lib/errors";
 import { DEFAULT_TIME_ZONE, formatInTimeZone, zonedLocalToUtc } from "@/lib/time";
-import { getActiveWorkspaceId, membersQuery, setActiveWorkspaceId, workspaceContextQuery, type Member, type WorkspaceContext } from "@/modules/organizations/workspaces";
-import { canTransition, lessonStatusLabel, lessonTransitions, transitionActionLabel, type LessonStatus } from "@/modules/teaching/lesson-state";
+import { getActiveWorkspaceId, membersQuery, myWorkspacesQuery, setActiveWorkspaceId, workspaceContextQuery, type Member, type WorkspaceContext } from "@/modules/organizations/workspaces";
+import { canTransition, lessonStatusLabel, lessonTransitions, selectFeaturedLesson, transitionActionLabel, type LessonStatus } from "@/modules/teaching/lesson-state";
 
 import { CallPanel } from "../office/CallPanel";
 import { LessonMetrics, LiveLesson } from "./LiveLesson";
@@ -26,6 +27,7 @@ interface LessonRow {
   status: LessonStatus; admission_mode: "waiting_room" | "direct"; late_join: boolean; live_at: string | null; ended_at: string | null;
   chat_mode: "all" | "teachers" | "off"; groups_active: boolean;
 }
+const lessonFields = "id, class_id, title, description, starts_at, ends_at, status, admission_mode, late_join, live_at, ended_at, chat_mode, groups_active";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -52,7 +54,7 @@ async function rpc(name: string, args: Record<string, unknown>) {
 
 export function TeachingApp() {
   const { userId } = useRouteContext({ from: "/_authenticated" });
-  const [activeId] = useState(() => getActiveWorkspaceId());
+  const [activeId, setActiveId] = useState(() => getActiveWorkspaceId());
   const ctx = useQuery({ ...workspaceContextQuery(activeId ?? "none"), enabled: Boolean(activeId), refetchInterval: 60_000 });
   const profile = useQuery({
     queryKey: ["profile", userId],
@@ -65,23 +67,55 @@ export function TeachingApp() {
   if (!activeId || ctx.isError) {
     if (ctx.isError) setActiveWorkspaceId(null);
     return (
-      <main className="mx-auto max-w-md px-6 py-16">
-        <h1 className="text-2xl">Escolha uma organização</h1>
-        <p className="mt-3 text-muted-foreground">Para acessar o Ensino, selecione a organização.</p>
-        <Link to="/organizacoes" className={`${primary} mt-6`}>Ir para organizações</Link>
-      </main>
+      <TeachingWorkspacePicker userId={userId} onSelect={(workspaceId) => {
+        setActiveWorkspaceId(workspaceId);
+        if (workspaceId === activeId) void ctx.refetch();
+        else setActiveId(workspaceId);
+      }} />
     );
   }
   if (!ctx.data || !profile.data) return <p role="status" className="p-6 text-muted-foreground">Carregando…</p>;
-  return <TeachingShell ctx={ctx.data} userId={userId} profile={profile.data} />;
+  return <TeachingShell key={ctx.data.workspaceId} ctx={ctx.data} userId={userId} profile={profile.data} onChangeWorkspace={() => setActiveId(null)} />;
 }
 
-function TeachingShell({ ctx, userId, profile }: { ctx: WorkspaceContext; userId: string; profile: { display_name: string; appearance_key: string; avatar_config: unknown } }) {
+function TeachingWorkspacePicker({ userId, onSelect }: { userId: string; onSelect: (id: string) => void }) {
+  const workspaces = useQuery(myWorkspacesQuery(userId));
+  return (
+    <main className="mx-auto max-w-lg px-5 py-12">
+      <GraduationCap className="mb-4 size-7 text-primary" aria-hidden="true" />
+      <h1 className="text-2xl">Escolha uma organização para acessar o Ensino</h1>
+      {workspaces.isPending && <p role="status" className="mt-4 text-muted-foreground">Buscando suas organizações…</p>}
+      {workspaces.isError && <p role="alert" className="mt-4 text-primary">{friendlyError(workspaces.error)}</p>}
+      {workspaces.data?.length === 0 && (
+        <p className="mt-4 text-muted-foreground">Aceite o convite da sua instituição para acessar o Ensino.</p>
+      )}
+      <ul className="mt-5 grid gap-2">
+        {workspaces.data?.map((workspace) => (
+          <li key={workspace.id}>
+            <button type="button" className={`${btn} min-h-12 w-full justify-between gap-3 text-left`} onClick={() => onSelect(workspace.id)}>
+              {workspace.name}
+              <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Link to="/organizacoes" className={`${btn} mt-5`}>Ver organizações</Link>
+    </main>
+  );
+}
+
+function TeachingShell({ ctx, userId, profile, onChangeWorkspace }: {
+  ctx: WorkspaceContext;
+  userId: string;
+  profile: { display_name: string; appearance_key: string; avatar_config: unknown };
+  onChangeWorkspace: () => void;
+}) {
   const isAdmin = ctx.role === "owner" || ctx.role === "admin";
   const members = useQuery(membersQuery(ctx.workspaceId));
   const [classId, setClassId] = useState<string | null>(null);
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [viewTz, setViewTz] = useState<string | null>(null);
+  const [showCampus, setShowCampus] = useState(false);
 
   const classes = useQuery({
     queryKey: ["classes", ctx.workspaceId],
@@ -102,6 +136,25 @@ function TeachingShell({ ctx, userId, profile }: { ctx: WorkspaceContext; userId
 
   const cls = classes.data?.find((c) => c.id === classId) ?? null;
   const tz = viewTz ?? cls?.time_zone ?? ctx.timeZone ?? DEFAULT_TIME_ZONE;
+  const studentClasses = (classes.data ?? []).filter((c) => myRoles.data?.get(c.id) === "student");
+  const studentClassIds = studentClasses.map((c) => c.id).sort();
+  const studentLessons = useQuery({
+    queryKey: ["student-upcoming-lessons", ctx.workspaceId, userId, studentClassIds],
+    enabled: studentClassIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("lessons")
+        .select(lessonFields)
+        .in("class_id", studentClassIds)
+        .in("status", ["scheduled", "open", "live"])
+        .order("starts_at", { ascending: true, nullsFirst: false });
+      if (error) throw error;
+      return (data ?? []) as LessonRow[];
+    },
+    refetchInterval: 10_000,
+  });
+  const featured = selectFeaturedLesson(studentLessons.data ?? [], Date.now());
+  const featuredClass = studentClasses.find((c) => c.id === featured?.class_id);
 
   return (
     <div className="min-h-dvh">
@@ -109,17 +162,35 @@ function TeachingShell({ ctx, userId, profile }: { ctx: WorkspaceContext; userId
         <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
           <p className="min-w-0 truncate">
             <span className="font-heading font-semibold">SmartPlace</span>
-            <span className="text-muted-foreground"> · Ensino · {ctx.name}</span>
+            <span className="hidden text-muted-foreground sm:inline"> · Ensino · {ctx.name}</span>
           </p>
-          <nav className="flex shrink-0 gap-2">
-            <Link to="/escritorio" className={btn}>Escritório</Link>
-            <Link to="/organizacoes" className={btn}>Organizações</Link>
+          <nav aria-label="Atalhos do Ensino" className="flex shrink-0 gap-2">
+            <span className="hidden sm:block">
+              <Link to="/escritorio" className={btn}>Escritório</Link>
+            </span>
+            <button type="button" className={btn} onClick={onChangeWorkspace}>Trocar organização</button>
           </nav>
         </div>
       </header>
       <main className="mx-auto grid max-w-6xl gap-4 px-4 py-6">
-        <h1 className="text-2xl">Ensino</h1>
-        <TeachingCampus displayName={profile.display_name} appearanceKey={profile.appearance_key} avatarConfig={profile.avatar_config} />
+        <h1 className="text-3xl">Ensino</h1>
+        {featured && featuredClass && (
+          <StudentNextLesson lesson={featured} cls={featuredClass} onOpen={() => {
+            setClassId(featuredClass.id);
+            setLessonId(featured.id);
+            setViewTz(null);
+            if (lessonId === featured.id) document.getElementById("lesson-h")?.focus();
+          }} />
+        )}
+        {studentClassIds.length > 0 && !featured && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {studentLessons.isPending
+              ? "Buscando a próxima aula…"
+              : studentLessons.isError
+                ? "Não foi possível consultar a próxima aula. Você pode acessar suas turmas abaixo."
+                : "Nenhuma aula aberta, ao vivo ou agendada nas suas turmas."}
+          </p>
+        )}
 
         {isAdmin && <AdminStructure ctx={ctx} classes={classes.data ?? []} members={members.data ?? []} />}
 
@@ -162,8 +233,47 @@ function TeachingShell({ ctx, userId, profile }: { ctx: WorkspaceContext; userId
             userId={userId}
           />
         )}
+        <details className="rounded-xl border border-border p-4" onToggle={(event) => setShowCampus(event.currentTarget.open)}>
+          <summary className="cursor-pointer font-heading font-semibold">Explorar campus 3D</summary>
+          {showCampus && (
+            <div className="mt-3">
+              <TeachingCampus displayName={profile.display_name} appearanceKey={profile.appearance_key} avatarConfig={profile.avatar_config} />
+            </div>
+          )}
+        </details>
       </main>
     </div>
+  );
+}
+
+function StudentNextLesson({ lesson, cls, onOpen }: { lesson: LessonRow; cls: ClassRow; onOpen: () => void }) {
+  const isLive = lesson.status === "live";
+  const isOpen = lesson.status === "open";
+  const waiting = lesson.admission_mode === "waiting_room";
+  const heading = isLive ? "Aula ao vivo" : isOpen ? "Entrada aberta" : "Próxima aula";
+  const action = isOpen && waiting ? "Ir para a sala de espera" : "Abrir aula";
+
+  return (
+    <section aria-labelledby="student-next-lesson" className="grid gap-4 rounded-2xl border border-primary/35 bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-6">
+      <div>
+        <h2 id="student-next-lesson" className="flex items-center gap-2 text-sm font-semibold text-primary">
+          <CalendarDays aria-hidden="true" className="size-4 shrink-0" />
+          {heading}
+        </h2>
+        <p className="mt-2 font-heading text-xl font-semibold sm:text-2xl">{lesson.title}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{[cls.course?.title, cls.name].filter(Boolean).join(" · ")}</p>
+        {lesson.starts_at && (
+          <p className="mt-2 text-sm">
+            <time dateTime={lesson.starts_at}>{formatInTimeZone(lesson.starts_at, cls.time_zone, { dateStyle: "long", timeStyle: "short" })}</time>
+            <span className="text-muted-foreground"> · Horário da turma</span>
+          </p>
+        )}
+      </div>
+      <button type="button" className={`${primary} min-h-11 gap-2`} onClick={onOpen}>
+        {action}
+        <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+      </button>
+    </section>
   );
 }
 
@@ -293,7 +403,7 @@ function ClassView(p: {
   const lessons = useQuery({
     queryKey: ["lessons", p.cls.id],
     queryFn: async () => {
-      const { data, error } = await supabase.from("lessons").select("id, class_id, title, description, starts_at, ends_at, status, admission_mode, late_join, live_at, ended_at, chat_mode, groups_active").eq("class_id", p.cls.id).order("starts_at", { ascending: true, nullsFirst: false });
+      const { data, error } = await supabase.from("lessons").select(lessonFields).eq("class_id", p.cls.id).order("starts_at", { ascending: true, nullsFirst: false });
       if (error) throw error;
       return (data ?? []) as LessonRow[];
     },
@@ -308,7 +418,7 @@ function ClassView(p: {
   const fmt = (iso: string | null) => (iso ? formatInTimeZone(iso, p.tz) : "sem horário");
 
   return (
-    <Section title={`Turma ${p.cls.name}`}>
+    <Section title={p.cls.name}>
       <label className="block max-w-xs">Exibir horários no fuso
         <select value={p.tz} onChange={(e) => p.onTz(e.target.value)} className={field}>
           {Array.from(new Set([p.cls.time_zone, ...TIME_ZONES])).map((z) => <option key={z} value={z}>{z}{z === p.cls.time_zone ? " (da turma)" : ""}</option>)}
@@ -366,6 +476,10 @@ function LessonView({ lesson, role, tz, classId, members, ctx, userId }: { lesso
   const [msg, setMsg] = useState<string | null>(null);
   const statusFn = useServerFn(changeLessonStatus);
   const isTeacher = role === "teacher";
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (role === "student") titleRef.current?.focus();
+  }, [lesson.id, role]);
   const nameOf = (id: string) => members.find((m) => m.userId === id)?.displayName ?? "Pessoa";
   const refresh = () => void qc.invalidateQueries({ queryKey: ["lessons", classId] });
   const run = (pr: Promise<unknown>, ok?: string) => pr.then(() => ok && setMsg(ok)).catch((e: unknown) => setMsg(friendlyError(e)));
@@ -374,7 +488,7 @@ function LessonView({ lesson, role, tz, classId, members, ctx, userId }: { lesso
   return (
     <article aria-labelledby="lesson-h" className="space-y-4 rounded-md border border-primary/40 p-4">
       <header>
-        <h3 id="lesson-h" className="text-lg">{lesson.title}</h3>
+        <h3 ref={titleRef} id="lesson-h" tabIndex={-1} className="text-lg">{lesson.title}</h3>
         <p className="text-muted-foreground">
           Estado: <strong>{lessonStatusLabel[lesson.status]}</strong> · Início {fmt(lesson.starts_at)} · Término {fmt(lesson.ends_at)} · Fuso {tz}
         </p>
@@ -406,10 +520,10 @@ function LessonView({ lesson, role, tz, classId, members, ctx, userId }: { lesso
 
       {msg && <p role="status">{msg}</p>}
 
+      {role === "student" && <StudentEntry lesson={lesson} userId={userId} ctx={ctx} nameOf={nameOf} tz={tz} classId={classId} />}
       {role && <Materials lessonId={lesson.id} isTeacher={isTeacher} />}
       {role && <Activities lesson={lesson} isTeacher={isTeacher} nameOf={nameOf} userId={userId} />}
       {isTeacher && (lesson.status === "open" || lesson.status === "live") && <WaitingRoom lesson={lesson} classId={classId} nameOf={nameOf} />}
-      {role === "student" && <StudentEntry lesson={lesson} userId={userId} ctx={ctx} nameOf={nameOf} tz={tz} classId={classId} />}
       {isTeacher && lesson.status === "live" && <LiveLesson lesson={lesson} isTeacher userId={userId} ctx={ctx} nameOf={nameOf} tz={tz} classId={classId} />}
       {isTeacher && (lesson.status === "live" || lesson.status === "ended") && (
         <details>
@@ -682,11 +796,11 @@ function WaitingRoom({ lesson, classId, nameOf }: { lesson: LessonRow; classId: 
 }
 
 function StudentEntry({ lesson, userId, ctx, nameOf, tz, classId }: { lesson: LessonRow; userId: string; ctx: WorkspaceContext; nameOf: (id: string) => string; tz: string; classId: string }) {
-  const [msg, setMsg] = useState<string | null>(null);
   const qc = useQueryClient();
   const open = lesson.status === "open" || lesson.status === "live";
+  const attendanceKey = ["my-attendance", lesson.id, userId];
   const mine = useQuery({
-    queryKey: ["my-attendance", lesson.id, userId],
+    queryKey: attendanceKey,
     enabled: open,
     queryFn: async () => {
       const { data, error } = await supabase.from("lesson_attendance").select("status").eq("lesson_id", lesson.id).eq("user_id", userId).maybeSingle();
@@ -694,6 +808,10 @@ function StudentEntry({ lesson, userId, ctx, nameOf, tz, classId }: { lesson: Le
       return (data?.status ?? null) as "waiting" | "admitted" | "denied" | null;
     },
     refetchInterval: 5_000,
+  });
+  const request = useMutation({
+    mutationFn: () => rpc("request_lesson_entry", { _lesson: lesson.id }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: attendanceKey }),
   });
   // Reconnection: an admitted student re-confirms presence on load (server keeps admission).
   useEffect(() => {
@@ -703,32 +821,39 @@ function StudentEntry({ lesson, userId, ctx, nameOf, tz, classId }: { lesson: Le
     return <p className="text-muted-foreground">{lesson.status === "ended" ? "Aula encerrada." : "A entrada abre quando o professor abrir a sala de espera."}</p>;
   }
   const status = mine.data;
+  const waitingRoom = lesson.admission_mode === "waiting_room";
   return (
-    <div className="space-y-2">
-      <h4 className="font-semibold">Entrada na aula</h4>
-      {status === "admitted" ? (
+    <section aria-label={waitingRoom ? "Sala de espera" : "Entrada na aula"} className="space-y-3 rounded-xl border border-border bg-card p-4">
+      <h4 className="text-base">{waitingRoom ? "Sala de espera" : "Entrada na aula"}</h4>
+      {mine.isPending ? (
+        <p role="status" className="text-muted-foreground">Verificando sua entrada…</p>
+      ) : mine.isError && status === undefined ? (
+        <div className="space-y-2">
+          <p role="alert">Não foi possível consultar sua entrada.</p>
+          <button type="button" className={btn} onClick={() => void mine.refetch()}>Tentar novamente</button>
+        </div>
+      ) : status === "admitted" ? (
         <>
           <p role="status">Você foi admitido. {lesson.status === "live" ? "A aula está ao vivo." : "Aguarde o professor iniciar ao vivo."}</p>
           {lesson.status === "live" && <LiveLesson lesson={lesson} isTeacher={false} userId={userId} ctx={ctx} nameOf={nameOf} tz={tz} classId={classId} />}
         </>
       ) : status === "waiting" ? (
-        <p role="status">Você está na sala de espera. O professor vai admitir sua entrada.</p>
+        <p role="status"><strong>Você está na sala de espera.</strong> Aguarde o professor autorizar sua entrada.</p>
       ) : status === "denied" ? (
         <p role="status">Sua entrada não foi aceita nesta aula.</p>
+      ) : lesson.status === "live" && !lesson.late_join ? (
+        <p role="status">A aula já começou e a entrada tardia está fechada.</p>
       ) : (
         <button
           type="button"
-          className={primary}
-          onClick={() =>
-            rpc("request_lesson_entry", { _lesson: lesson.id })
-              .then(() => qc.invalidateQueries({ queryKey: ["my-attendance", lesson.id, userId] }))
-              .catch((e: unknown) => setMsg(friendlyError(e)))
-          }
+          className={`${primary} min-h-11`}
+          disabled={request.isPending}
+          onClick={() => request.mutate()}
         >
-          {lesson.status === "live" ? "Entrar (aula já começou)" : "Pedir entrada"}
+          {request.isPending ? "Enviando…" : waitingRoom ? "Pedir entrada" : "Entrar na aula"}
         </button>
       )}
-      {msg && <p role="status">{msg}</p>}
-    </div>
+      {request.isError && <p role="alert" className="text-primary">{friendlyError(request.error)}</p>}
+    </section>
   );
 }
