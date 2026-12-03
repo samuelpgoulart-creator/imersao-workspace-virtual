@@ -140,11 +140,25 @@
   background-color: color-mix(in oklch, var(--brand-white) 88%, var(--home-black));
 }
 
-.smartplace-home kbd {
+.office-guide kbd {
   border: 1px solid oklch(0.62675 0 0);
   border-radius: 0.25rem;
   padding: 0 0.25rem;
   color: var(--brand-white);
+}
+
+.office-shell {
+  --office-panel: oklch(0.195 0 0);
+  --office-panel-border: oklch(0.32 0 0);
+}
+
+.office-surface {
+  border: 1px solid var(--office-panel-border);
+  background-color: var(--office-panel);
+}
+
+.office-shell[data-map="true"] .office-surface {
+  background-color: color-mix(in oklch, var(--office-panel) 94%, transparent);
 }
 
 @layer base {
