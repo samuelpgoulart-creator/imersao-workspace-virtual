@@ -2,7 +2,8 @@ import { ClientOnly, createFileRoute } from "@tanstack/react-router";
 import { Armchair, ArrowLeft, DoorOpen, Presentation } from "lucide-react";
 import { Component, Suspense, lazy, useCallback, useState, type ReactNode } from "react";
 
-import { visitRooms, type VisitRoom } from "@/modules/spaces/imersao-visit-v1";
+import { publicHq, publicVisitRooms, type VisitRoom } from "@/modules/spaces/imersao-public-visit";
+import { sceneMaterials } from "@/scene/tokens";
 
 const VisitScene = lazy(() => import("@/components/visit/VisitScene"));
 const roomIcons = { reception: DoorOpen, meeting: Presentation, lounge: Armchair };
@@ -12,17 +13,17 @@ export const Route = createFileRoute("/visita/imersao")({
   head: () => ({
     meta: [
       { title: "Visita à Imersão Virtual · SmartPlace" },
-      { name: "description", content: "Visite a Recepção, a Sala de reunião e o Lounge da Imersão Virtual em um escritório 3D de demonstração." },
+      { name: "description", content: "Explore a Recepção, a Sala de reunião e o Lounge de uma versão pública da Sede Empresarial da Imersão Virtual." },
     ],
   }),
   component: ImersaoVisit,
 });
 
 function ImersaoVisit() {
-  const [selected, setSelected] = useState<VisitRoom>(visitRooms[0]);
+  const [selected, setSelected] = useState<VisitRoom>(publicVisitRooms[0]!);
   const [showFloorPlan, setShowFloorPlan] = useState(false);
   const showFallback = useCallback(() => setShowFloorPlan(true), []);
-  const plan = <FloorPlan selected={selected} onSelect={setSelected} />;
+  const plan = <FloorPlan selected={selected} />;
 
   return (
     <div className="public-visit min-h-dvh">
@@ -38,7 +39,7 @@ function ImersaoVisit() {
         <div className="mb-4 space-y-2 pt-2 sm:mb-6 sm:pt-5">
           <h1 className="text-3xl leading-tight tracking-tight text-balance sm:text-5xl">Visita à Imersão Virtual</h1>
           <p className="max-w-2xl text-sm leading-relaxed text-white/80 sm:text-base">
-            Explore o escritório de demonstração. Escolha uma sala na lista ou toque na planta.
+            Explore a Sede Empresarial em uma visita de demonstração. Escolha um ambiente na lista ou toque na planta.
           </p>
         </div>
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-5">
@@ -57,7 +58,7 @@ function ImersaoVisit() {
           </section>
           <div className="space-y-3 sm:space-y-4">
             <nav aria-label="Ambientes da visita" className="grid grid-cols-3 gap-2 lg:grid-cols-1">
-              {visitRooms.map((room) => {
+              {publicVisitRooms.map((room) => {
                 const Icon = roomIcons[room.key];
                 return (
                   <button
@@ -88,23 +89,31 @@ function LoadingScene() {
   return <p role="status" className="absolute inset-0 grid place-items-center px-4 text-center text-sm text-muted-foreground">Carregando planta…</p>;
 }
 
-function FloorPlan({ selected, onSelect }: { selected: VisitRoom; onSelect: (room: VisitRoom) => void }) {
+function FloorPlan({ selected }: { selected: VisitRoom }) {
+  const { min, max } = publicHq.bounds;
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4">
       <p className="text-sm text-muted-foreground">Planta em 2D</p>
-      <div className="grid min-h-32 w-full max-w-md grid-cols-[2fr_3fr] grid-rows-2 gap-1.5 rounded-xl border border-white/15 bg-background p-2">
-        {visitRooms.map((room) => (
-          <button
-            key={room.key}
-            type="button"
-            aria-pressed={room.key === selected.key}
-            onClick={() => onSelect(room)}
-            className={`rounded-lg border border-white/15 bg-card px-2 text-center text-sm font-semibold aria-pressed:border-primary aria-pressed:bg-primary/15 ${room.key === "reception" ? "row-span-2" : ""}`}
-          >
-            {room.name}
-          </button>
+      <svg
+        role="img"
+        aria-label={`Planta da Sede Empresarial com destaque para ${selected.name}`}
+        viewBox={`${min.x} ${min.z} ${max.x - min.x} ${max.z - min.z}`}
+        className="h-full max-h-[26rem] w-full"
+      >
+        {publicHq.areas.map(({ area, kind, key }) => (
+          <rect
+            key={area.min.x + ":" + area.min.z}
+            x={area.min.x}
+            y={area.min.z}
+            width={area.max.x - area.min.x}
+            height={area.max.z - area.min.z}
+            fill={sceneMaterials.zones[kind as keyof typeof sceneMaterials.zones]}
+            opacity={key && key === selected.key ? 1 : 0.55}
+            stroke={key && key === selected.key ? "var(--brand-coral)" : "transparent"}
+            strokeWidth={1}
+          />
         ))}
-      </div>
+      </svg>
     </div>
   );
 }

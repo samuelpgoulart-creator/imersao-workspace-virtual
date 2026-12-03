@@ -1,19 +1,19 @@
 import type { Rect } from "@/domain/types";
-import type { SceneLayout } from "./scene-layout";
+import { seatFootprint, type SceneLayout } from "./scene-layout";
 
 const rect = (x1: number, z1: number, x2: number, z2: number): Rect => ({
   min: { x: x1, z: z1 },
   max: { x: x2, z: z2 },
 });
 
-export const visitRooms = [
+const compactRooms = [
   {
     key: "reception",
     name: "Recepção",
     kind: "reception",
     area: rect(-10.5, -6.5, -3, 6.5),
     spawn: { x: -7.25, z: 3.5 },
-    description: "É por aqui que começa a visita. Explore os ambientes pela planta ou escolha uma sala.",
+    description: "Entrada do escritório e ponto de orientação.",
   },
   {
     key: "meeting",
@@ -21,7 +21,7 @@ export const visitRooms = [
     kind: "meeting",
     area: rect(-2.5, -6.5, 10.5, -0.5),
     spawn: { x: 7.9, z: -2.5 },
-    description: "Uma mesa para apresentar projetos, compartilhar ideias e conversar com parceiros.",
+    description: "Mesa para reuniões e apresentações.",
   },
   {
     key: "lounge",
@@ -29,23 +29,11 @@ export const visitRooms = [
     kind: "lounge",
     area: rect(-2.5, 0, 10.5, 6.5),
     spawn: { x: 1, z: 3.6 },
-    description: "Um espaço para conversas informais e encontros entre pessoas do ecossistema.",
+    description: "Espaço para conversas informais.",
   },
 ] as const;
 
-export type VisitRoom = (typeof visitRooms)[number];
-
-export const visitScene: SceneLayout = {
-  layout: {
-    schemaVersion: 1,
-    templateKey: "imersao-visit-v1",
-    mode: "work",
-    bounds: rect(-11, -7, 11, 7),
-    entryPoints: [visitRooms[0].spawn],
-    rooms: visitRooms,
-    obstacles: [],
-    workstations: [],
-  },
+const geometry = {
   walls: [
     rect(-10.7, -6.7, 10.7, -6.5),
     rect(-10.7, -6.7, -10.5, 6.7),
@@ -71,4 +59,22 @@ export const visitScene: SceneLayout = {
     { x, z: -5.35, furnitureKey: "mesa-reuniao", facing: "south" },
     { x, z: -2.1, furnitureKey: "mesa-reuniao", facing: "north" },
   ]),
+} satisfies Omit<SceneLayout, "layout">;
+
+export const compactOfficeScene: SceneLayout = {
+  ...geometry,
+  layout: {
+    schemaVersion: 1,
+    templateKey: "compact-office-v1",
+    mode: "work",
+    bounds: rect(-11, -7, 11, 7),
+    entryPoints: [compactRooms[0].spawn],
+    rooms: compactRooms,
+    obstacles: [...geometry.walls, ...geometry.furniture.map((item) => item.rect), ...geometry.seats.map(seatFootprint)],
+    workstations: [],
+  },
 };
+
+export const compactRoomDescriptions = Object.fromEntries(
+  compactRooms.map((room) => [room.key, room.description]),
+);

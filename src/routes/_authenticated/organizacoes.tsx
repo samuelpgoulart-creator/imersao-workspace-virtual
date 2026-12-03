@@ -60,7 +60,7 @@ function Organizations() {
 
   const create = useMutation({
     mutationFn: async (n: string) => {
-      const { data, error: err } = await supabase.rpc("create_workspace", { _name: n });
+      const { data, error: err } = await supabase.rpc("create_workspace_with_compact_office", { _name: n });
       if (err) throw err;
       return data;
     },

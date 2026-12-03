@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouteContext } from "@tanstack/react-router";
-import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { DoorOpen, Focus, Map, MessageSquare, Minus, Plus, PanelsTopLeft, Settings2, UsersRound, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StationPanel } from "./StationPanel";
@@ -11,10 +11,11 @@ import { agentConnectionLabel, presenceStatusLabel } from "@/domain/labels";
 import type { PresenceStatus } from "@/domain/types";
 import { supabase } from "@/integrations/supabase/client";
 import { friendlyError } from "@/lib/errors";
-import { defaultOfficeLayoutKey } from "@/modules/spaces/office-configuration";
+import { isOfficeLayoutKey, resolveOfficeLayoutKey } from "@/modules/spaces/office-configuration";
 import { pilotCallRooms } from "@/modules/media/pilot";
 import {
   getActiveWorkspaceId,
+  officeDefaultLayoutQuery,
   membersQuery,
   roleLabel,
   setActiveWorkspaceId,
@@ -98,6 +99,7 @@ export function OfficeApp() {
 
   // Membership is re-validated by the backend on load and every minute (removal ends access).
   const ctx = useQuery({ ...workspaceContextQuery(activeId ?? "none"), enabled: Boolean(activeId), refetchInterval: 60_000 });
+  const officeDefault = useQuery({ ...officeDefaultLayoutQuery(activeId ?? "none"), enabled: Boolean(ctx.data) && !ctx.isError });
   const profileQ = useQuery({
     queryKey: ["profile", userId],
     refetchInterval: 30_000,
@@ -127,14 +129,22 @@ export function OfficeApp() {
       </main>
     );
   }
-  if (!hydrated || !ctx.data || !profile) {
+  if (!hydrated || !ctx.data || !profile || officeDefault.isPending) {
     return (
       <p role="status" className="p-6 text-muted-foreground">
         {profileQ.isError ? friendlyError(profileQ.error) : "Carregando…"}
       </p>
     );
   }
-  return <OfficeShell ctx={ctx.data} userId={userId} />;
+  if (officeDefault.isError) {
+    return (
+      <p role="alert" className="p-6">
+        Não foi possível carregar a planta.{" "}
+        <button type="button" className="underline" onClick={() => void officeDefault.refetch()}>Tentar novamente</button>
+      </p>
+    );
+  }
+  return <OfficeShell key={ctx.data.workspaceId} ctx={ctx.data} userId={userId} defaultLayout={officeDefault.data ?? null} />;
 }
 
 function Header({ children, ctx, search }: { children: ReactNode; ctx: WorkspaceContext; search: ReactNode }) {
@@ -167,7 +177,7 @@ function Header({ children, ctx, search }: { children: ReactNode; ctx: Workspace
   );
 }
 
-function OfficeShell({ ctx, userId }: { ctx: WorkspaceContext; userId: string }) {
+function OfficeShell({ ctx, userId, defaultLayout }: { ctx: WorkspaceContext; userId: string; defaultLayout: string | null }) {
   const qc = useQueryClient();
   const members = useQuery({ ...membersQuery(ctx.workspaceId), refetchInterval: 30_000 });
   const lastUnknownRefetch = useRef(0);
@@ -219,16 +229,15 @@ function OfficeShell({ ctx, userId }: { ctx: WorkspaceContext; userId: string })
 
   useEffect(() => setWebgl(hasWebGL()), []);
   useEffect(() => installOfficeDebug(() => showSceneRef.current), []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     // A local choice is scoped to the validated workspace; it never changes organization data.
-    let key: OfficeLayoutKey = defaultOfficeLayoutKey(ctx.workspaceId);
+    let saved: string | null = null;
     try {
-      const saved = window.localStorage.getItem(`imersao:office-layout:${ctx.workspaceId}`);
-      if (saved === "imersao-hq-v1" || saved === "office-v1") key = saved;
-    } catch { /* Local storage unavailable: keep the existing office. */ }
-    selectOfficeLayout(key);
+      saved = window.localStorage.getItem(`imersao:office-layout:${ctx.workspaceId}`);
+    } catch { /* Use the workspace default when local storage is unavailable. */ }
+    selectOfficeLayout(resolveOfficeLayoutKey(ctx.workspaceId, defaultLayout, saved));
     return () => avatarState.keys.clear();
-  }, [ctx.workspaceId]);
+  }, [ctx.workspaceId, defaultLayout]);
   useEffect(() => {
     const visibility = () => {
       setPageVisible(!document.hidden);
@@ -544,9 +553,10 @@ function Toolbar({
         <div className="absolute right-0 z-30 mt-2 w-64 max-w-[calc(100vw-1rem)] space-y-3 rounded-xl border border-border bg-popover p-3 shadow-lg">
           <label className="flex items-center justify-between gap-2">
             Planta
-            <select disabled={layoutLocked} title={layoutLocked ? "Saia ou cancele a chamada antes de trocar de planta." : undefined} aria-label="Planta do escritório" className={`${field} min-w-0`} value={layoutKey} onChange={(e) => onLayoutChange(e.target.value === "imersao-hq-v1" ? "imersao-hq-v1" : "office-v1")}>
-              <option value="office-v1">Essencial</option>
-              <option value="imersao-hq-v1">Sede Empresarial</option>
+            <select disabled={layoutLocked} title={layoutLocked ? "Saia ou cancele a chamada antes de trocar de planta." : undefined} aria-label="Planta do escritório" className={`${field} min-w-0`} value={layoutKey} onChange={(e) => {
+              if (isOfficeLayoutKey(e.target.value)) onLayoutChange(e.target.value);
+            }}>
+              {(Object.keys(officeLayouts) as OfficeLayoutKey[]).map((key) => <option key={key} value={key}>{officeLayouts[key].name}</option>)}
             </select>
           </label>
           {layoutLocked && <p role="status" className="text-xs text-muted-foreground">Para trocar de planta, saia ou cancele a chamada.</p>}

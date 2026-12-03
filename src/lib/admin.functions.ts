@@ -19,7 +19,7 @@ export const provisionWorkspace = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { data: rows, error } = await context.supabase.rpc("provision_workspace", {
+    const { data: rows, error } = await context.supabase.rpc("provision_workspace_with_compact_office", {
       _name: data.name, _template: data.template, _owner_email: data.ownerEmail, _time_zone: data.timeZone,
     });
     if (error) throw new Error(error.message);

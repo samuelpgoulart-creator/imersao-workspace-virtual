@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { AvatarAppearance, PresenceStatus } from "@/domain/types";
+import type { OfficeLayoutKey } from "@/modules/spaces/office-configuration";
 
 export type Quality = "high" | "low";
 export const ZOOM_MIN = 4;
@@ -27,7 +28,7 @@ export interface OnlinePerson {
 }
 
 export interface OfficeState {
-  layoutKey: "office-v1" | "imersao-hq-v1";
+  layoutKey: OfficeLayoutKey;
   overview: boolean;
   connection: ConnectionState;
   online: OnlinePerson[];

@@ -1,12 +1,18 @@
 import type { Vec2 } from "@/domain/types";
+import { compactOfficeScene, compactRoomDescriptions } from "@/modules/spaces/compact-office-v1";
 import { imersaoHqScene, hqRoomDescriptions } from "@/modules/spaces/imersao-hq-v1";
 import { isBlocked, nearestStation, roomAt } from "@/modules/spaces/navigation";
+import type { OfficeLayoutKey } from "@/modules/spaces/office-configuration";
 import { officeScene, roomDescriptions } from "@/modules/spaces/office-v1";
 import { avatarState } from "./avatar-state";
 import { getOfficeState, setOfficeState } from "./store";
 
-export const officeLayouts = { "office-v1": { scene: officeScene, descriptions: roomDescriptions, name: "Essencial" }, "imersao-hq-v1": { scene: imersaoHqScene, descriptions: hqRoomDescriptions, name: "Sede Empresarial" } } as const;
-export type OfficeLayoutKey = keyof typeof officeLayouts;
+export const officeLayouts = {
+  "office-v1": { scene: officeScene, descriptions: roomDescriptions, name: "Essencial" },
+  "imersao-hq-v1": { scene: imersaoHqScene, descriptions: hqRoomDescriptions, name: "Sede Empresarial" },
+  "compact-office-v1": { scene: compactOfficeScene, descriptions: compactRoomDescriptions, name: "Compacta" },
+} satisfies Record<OfficeLayoutKey, { scene: typeof compactOfficeScene; descriptions: Record<string, string>; name: string }>;
+export type { OfficeLayoutKey } from "@/modules/spaces/office-configuration";
 export function activeOfficeLayout() { return officeLayouts[getOfficeState().layoutKey]; }
 
 /** Arrival derives DOM state immediately, including when no Canvas/Stepper exists. */

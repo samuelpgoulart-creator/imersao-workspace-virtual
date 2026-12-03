@@ -59,6 +59,17 @@ export const workspaceContextQuery = (workspaceId: string) =>
     retry: false,
   });
 
+export const officeDefaultLayoutQuery = (workspaceId: string) =>
+  queryOptions({
+    queryKey: ["office-default-layout", workspaceId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("workspaces")
+        .select("default_office_layout").eq("id", workspaceId).maybeSingle();
+      if (error) throw error;
+      return data?.default_office_layout ?? null;
+    },
+  });
+
 export interface Member {
   membershipId: string;
   userId: string;
