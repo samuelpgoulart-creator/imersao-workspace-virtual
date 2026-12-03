@@ -27,6 +27,7 @@ export type Database = {
           updated_at: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           activity_id: string
           body: string
@@ -66,15 +67,16 @@ export type Database = {
           action: string
           actor_id: string
           created_at: string
-          detail: Json
+          detail: NonNullable<Json>
           id: string
           workspace_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id: string
           created_at?: string
-          detail?: Json
+          detail?: NonNullable<Json>
           id?: string
           workspace_id?: string | null
         }
@@ -82,7 +84,7 @@ export type Database = {
           action?: string
           actor_id?: string
           created_at?: string
-          detail?: Json
+          detail?: NonNullable<Json>
           id?: string
           workspace_id?: string | null
         }
@@ -95,6 +97,7 @@ export type Database = {
           runs_used: number
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           period_start?: string
           runs_limit?: number
@@ -142,6 +145,7 @@ export type Database = {
           status: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           agent_key?: string
           approved_at?: string | null
@@ -214,6 +218,7 @@ export type Database = {
           user_id: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           attempt: number
           created_at?: string
@@ -259,6 +264,7 @@ export type Database = {
           type: string
           workspace_id: string | null
         }
+        ComputedFields: never
         Insert: {
           event_id: string
           outcome?: string
@@ -293,6 +299,7 @@ export type Database = {
           synced_at: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           cancel_at_period_end?: boolean
           created_at?: string
@@ -340,6 +347,7 @@ export type Database = {
           key: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -371,6 +379,7 @@ export type Database = {
           user_id: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           class_id: string
           created_at?: string
@@ -407,6 +416,7 @@ export type Database = {
           time_zone: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           course_id: string
           created_at?: string
@@ -444,6 +454,7 @@ export type Database = {
           title: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -486,6 +497,7 @@ export type Database = {
           use_count: number
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           accepted_by?: string | null
           created_at?: string
@@ -536,6 +548,7 @@ export type Database = {
           released_at: string | null
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -576,6 +589,7 @@ export type Database = {
           user_id: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           admitted_at?: string | null
           id?: string
@@ -616,6 +630,7 @@ export type Database = {
           user_id: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_at?: string
           group_id: string
@@ -649,6 +664,7 @@ export type Database = {
           name: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           closed_at?: string | null
           created_at?: string
@@ -683,6 +699,7 @@ export type Database = {
           user_id: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           lesson_id: string
           raise_count?: number
@@ -718,6 +735,7 @@ export type Database = {
           title: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -759,6 +777,7 @@ export type Database = {
           lesson_id: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           body: string
@@ -804,6 +823,7 @@ export type Database = {
           user_id: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           option_index: number
@@ -839,6 +859,7 @@ export type Database = {
           status: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -880,6 +901,7 @@ export type Database = {
           user_id: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           event_id: string
           kind: string
@@ -925,6 +947,7 @@ export type Database = {
           user_id: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           corrected_by?: string | null
           correction_reason?: string | null
@@ -975,6 +998,7 @@ export type Database = {
           user_id: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           granted_at?: string
           granted_by: string
@@ -1028,6 +1052,7 @@ export type Database = {
           title: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           admission_mode?: string
           chat_mode?: string
@@ -1086,6 +1111,7 @@ export type Database = {
           user_id: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1120,6 +1146,7 @@ export type Database = {
           id: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           author_id?: string
           body: string
@@ -1155,6 +1182,7 @@ export type Database = {
           user_id: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           expires_at: string
           session_id: string
@@ -1186,6 +1214,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           appearance_key?: string
           avatar_config?: Json | null
@@ -1214,6 +1243,7 @@ export type Database = {
           title: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -1250,6 +1280,7 @@ export type Database = {
           name: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -1289,6 +1320,7 @@ export type Database = {
           title: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           assignee_id?: string | null
           created_at?: string
@@ -1340,6 +1372,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -1362,6 +1395,7 @@ export type Database = {
           updated_at: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           agent_runs_month?: number
           billing_note?: string
@@ -1396,6 +1430,7 @@ export type Database = {
           closure_requested_at: string | null
           created_at: string
           created_by: string
+          default_office_layout: string | null
           display_name: string | null
           enabled_modes: string[]
           id: string
@@ -1405,11 +1440,13 @@ export type Database = {
           template_key: string
           time_zone: string
         }
+        ComputedFields: never
         Insert: {
           accent_key?: string
           closure_requested_at?: string | null
           created_at?: string
           created_by: string
+          default_office_layout?: string | null
           display_name?: string | null
           enabled_modes?: string[]
           id?: string
@@ -1424,6 +1461,7 @@ export type Database = {
           closure_requested_at?: string | null
           created_at?: string
           created_by?: string
+          default_office_layout?: string | null
           display_name?: string | null
           enabled_modes?: string[]
           id?: string
@@ -1440,7 +1478,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      _require_operator: { Args: never; Returns: undefined }
+      _require_operator: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       _require_teacher: {
         Args: { _lesson: string }
         Returns: {
@@ -1507,7 +1548,10 @@ export type Database = {
         }
         Returns: Json
       }
-      billing_enforce_grace: { Args: never; Returns: number }
+      billing_enforce_grace: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       billing_finish_event: {
         Args: { _event_id: string; _outcome: string; _ws: string }
         Returns: undefined
@@ -1639,6 +1683,10 @@ export type Database = {
         Returns: string
       }
       create_workspace: { Args: { _name: string }; Returns: string }
+      create_workspace_with_compact_office: {
+        Args: { _name: string }
+        Returns: string
+      }
       end_lesson_groups: { Args: { _lesson: string }; Returns: string[] }
       enqueue_project_agent_run: {
         Args: {
@@ -1730,6 +1778,18 @@ export type Database = {
         }[]
       }
       provision_workspace: {
+        Args: {
+          _name: string
+          _owner_email: string
+          _template: string
+          _time_zone: string
+        }
+        Returns: {
+          owner_token: string
+          workspace_id: string
+        }[]
+      }
+      provision_workspace_with_compact_office: {
         Args: {
           _name: string
           _owner_email: string

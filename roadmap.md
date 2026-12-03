@@ -25,3 +25,8 @@
 # Renomeação — SmartPlace
 - [x] Atualizar identificação, títulos, metadados, rodapé e nome exibido no faturamento; preservar empresa, visual, preferências e integrações.
 - [x] 67 testes passaram; títulos/metadados e telas públicas/autenticadas verificados no navegador. Evidências e retomada em docs/smartplace-rename.md; sem publicação.
+
+# Backend — Planta Compacta opt-in
+- [x] Aplicar coluna nullable sem DEFAULT e wrappers separados pelo Lovable, preservando RPCs e organizações existentes.
+- [x] 12 testes transacionais em PostgreSQL temporário passaram; assinaturas, tipos, RLS, permissões e hashes das organizações/RPCs existentes conferidos no serviço real.
+- [x] Evidências e retomada em docs/compact-office-backend.md; nenhum frontend alterado, organização real criada ou publicação.

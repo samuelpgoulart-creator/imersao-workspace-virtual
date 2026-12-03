@@ -1,0 +1,2 @@
+REVOKE EXECUTE ON FUNCTION public.create_workspace_with_compact_office(text) FROM service_role;
+REVOKE EXECUTE ON FUNCTION public.provision_workspace_with_compact_office(text, text, text, text) FROM service_role;
