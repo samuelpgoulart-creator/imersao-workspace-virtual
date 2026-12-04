@@ -123,7 +123,7 @@ function Platform({ bounds }: { bounds: Rect }) {
   );
 }
 
-export function HqLights() {
+export function InteriorLights() {
   return (
     <>
       <hemisphereLight args={[visitMaterials.sky, visitMaterials.bounce, 2.05]} />

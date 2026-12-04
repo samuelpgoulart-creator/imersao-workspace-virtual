@@ -126,17 +126,18 @@
   background-color: var(--home-black);
 }
 
-.home-cover {
-  height: clamp(12rem, 24vw, 22rem);
-  background: url("/imersao-faixa-capa.jpg") center top / 100% 100% no-repeat;
-}
-
+.home-cover,
 .public-visit {
-  background-image: linear-gradient(180deg, transparent 2rem, rgb(0 0 0 / 0.36) 8rem, transparent 18rem), url("/imersao-faixa-capa.jpg");
   background-color: var(--color-background);
+  background-image: url("/imersao-faixa-capa.jpg");
+  background-blend-mode: soft-light;
   background-position: center top;
   background-repeat: no-repeat;
-  background-size: 100% clamp(13rem, 24vw, 22rem);
+  background-size: 100% clamp(13rem, 22vw, 19rem);
+}
+
+.home-cover {
+  height: clamp(13rem, 22vw, 19rem);
 }
 
 .smartplace-home .home-entry {

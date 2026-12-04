@@ -7,7 +7,7 @@ import { publicVisitBounds, type VisitWalk } from "@/modules/spaces/imersao-publ
 import { sceneMaterials } from "@/scene/tokens";
 
 import { VisitAvatar } from "./VisitAvatar";
-import { HqArchitecture, HqLights } from "./HqArchitecture";
+import { HqArchitecture, InteriorLights } from "./HqArchitecture";
 
 type VisitSceneProps = {
   activeRoom?: string | null;
@@ -44,7 +44,7 @@ export default function VisitScene({ activeRoom, onContextLost, walk }: VisitSce
       gl={{ antialias: true }}
     >
       <color attach="background" args={[sceneMaterials.background]} />
-      <HqLights />
+      <InteriorLights />
       <FitView onContextLost={onContextLost} walking={Boolean(walk)} />
       {!walk && <OrbitControls target={[0, 0, centerZ]} enablePan={false} enableDamping={false} minPolarAngle={0.32} maxPolarAngle={1.15} minZoom={2} maxZoom={18} />}
       <HqArchitecture activeRoom={activeRoom ?? null} overview={!walk} />

@@ -1,12 +1,11 @@
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { sceneSeats, seatFootprint } from "@/modules/spaces/scene-layout";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer } from "@react-three/drei";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
 import { visitFloorMaterial } from "@/components/visit/VisitInteriors";
-import { HqArchitecture, HqLights } from "@/components/visit/HqArchitecture";
+import { HqArchitecture, InteriorLights } from "@/components/visit/HqArchitecture";
 import { hqInteriorKeys } from "@/modules/spaces/imersao-hq-renovated";
 import { interiorScale } from "@/modules/spaces/imersao-visit-footprint";
 import type { Rect } from "@/domain/types";
@@ -22,6 +21,7 @@ import type { AvatarAppearance } from "@/domain/types";
 import { avatarState, readMoveInput } from "./avatar-state";
 import { remoteLabelEls, remotes } from "./remote-state";
 import { getOfficeState, setOfficeState, useOffice } from "./store";
+import { WorkspaceDetails } from "./WorkspaceDetails";
 import { SceneLabels } from "./SceneLabels";
 import { officeDebug } from "./debug";
 
@@ -29,8 +29,9 @@ const SceneLayoutContext = createContext<SceneLayout>(officeScene);
 const useScene = () => useContext(SceneLayoutContext);
 
 const CAMERA_OFFSET = new THREE.Vector3(70, 70, 70);
-const WALL_HEIGHT = 1.1;
+const WALL_HEIGHT = 0.46;
 const bevel = new RoundedBoxGeometry(1, 1, 1, 1, 0.075);
+const ovalTop = new THREE.CylinderGeometry(0.5, 0.5, 1, 28);
 
 /** One shared unit box for every wall, desk and pedestal (scaled per mesh). */
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
@@ -69,8 +70,7 @@ function RoomFloor({ area, kind }: { area: Rect; kind: keyof typeof sceneMateria
     const map = visitFloorMaterial(finish).map!.clone();
     map.repeat.set((area.max.x - area.min.x) / 5, (area.max.z - area.min.z) / 5);
     map.needsUpdate = true;
-    const tint = new THREE.Color("#ffffff").lerp(new THREE.Color(sceneMaterials.zones[kind]), 0.34);
-    return new THREE.MeshStandardMaterial({ color: tint, map, roughness: 0.88 });
+    return new THREE.MeshStandardMaterial({ map, roughness: 0.87 });
   }, [area, kind]);
   useEffect(() => () => { material.map?.dispose(); material.dispose(); }, [material]);
   return <Block rect={area} height={0.05} y={-0.05} material={material} />;
@@ -139,15 +139,18 @@ function Furniture() {
   const counters = furniture.filter(({ key }) => key === "balcao" || key === "reception-desk");
   const tables = furniture.filter(({ kind, key }) => (kind === "desk" || kind === "table") && !counters.some((item) => item.key === key));
   const stools = sceneSeats({ desks, seats });
-  const tableLegs = tables.flatMap(({ rect: { min, max }, height }) =>
-    [min.x + 0.08, max.x - 0.19].flatMap((x) =>
-      [min.z + 0.08, max.z - 0.19].map((z) => ({ rect: rectangle(x, z, 0.11, 0.11), height: height - 0.1 })),
-    ),
-  );
+  const oval = ({ key }: { key: string }) => key === "meeting-table" || key === "mesa-reuniao";
+  const tableLegs = tables.flatMap(({ key, rect: { min, max }, height }) => {
+    const xInset = oval({ key }) ? (max.x - min.x) * 0.19 : 0.13;
+    const zInset = oval({ key }) ? (max.z - min.z) * 0.20 : 0.13;
+    return [min.x + xInset, max.x - xInset - 0.1].flatMap((x) =>
+      [min.z + zInset, max.z - zInset - 0.1].map((z) => ({ rect: rectangle(x, z, 0.11, 0.11), height: height - 0.1 })),
+    );
+  });
   const counterSlats = counters.flatMap(({ rect: { min, max }, height }) => {
     const count = Math.ceil((max.x - min.x) / 0.21);
     return Array.from({ length: count - 1 }, (_, i) => ({
-      rect: rectangle(min.x + (i + 0.5) * (max.x - min.x) / count, max.z - 0.06, 0.07, Math.min(0.06, max.z - min.z)),
+      rect: rectangle(min.x + (i + 0.5) * (max.x - min.x) / count, max.z - 0.012, 0.07, 0.035),
       height: height - 0.13,
     }));
   });
@@ -170,7 +173,8 @@ function Furniture() {
   const workDesks = layout.mode === "teaching" ? [] : tables.filter(({ key }) => /ops-desk|posto|sales|finance|support|projects|legal|research|administrative/.test(key));
   return (
     <group>
-      <Blocks items={tables.map(({ rect, height }) => ({ rect, height: 0.11, y: height - 0.11 }))} material={wood} geometry={bevel} />
+      <Blocks items={tables.filter((table) => !oval(table)).map(({ rect, height }) => ({ rect, height: 0.11, y: height - 0.11 }))} material={wood} geometry={bevel} />
+      <Blocks items={tables.filter(oval).map(({ rect, height }) => ({ rect, height: 0.11, y: height - 0.11 }))} material={walnut} geometry={ovalTop} />
       <Blocks items={tableLegs} material={metal} />
       <Blocks items={counters.map(({ rect, height }) => ({ rect, height: height - 0.1 }))} material={walnut} geometry={bevel} />
       <Blocks items={counterSlats} material={wood} />
@@ -402,7 +406,6 @@ export default function OfficeScene({ onContextLost, scene = officeScene, paused
       key={quality}
       frameloop={paused ? "never" : "always"}
       orthographic
-      shadows={high && !renovated}
       dpr={high ? [1, 1.5] : 1}
       gl={{ antialias: high, powerPreference: "high-performance" }}
       camera={{ position: [70, 70, 70], zoom: 42, near: 0.1, far: 400 }}
@@ -416,24 +419,7 @@ export default function OfficeScene({ onContextLost, scene = officeScene, paused
       aria-hidden="true"
     >
       <color attach="background" args={[sceneMaterials.background]} />
-      {renovated ? <HqLights /> : (
-        <>
-          <hemisphereLight args={[sceneMaterials.skyLight, sceneMaterials.groundLight, 1.4]} />
-          <Environment resolution={64} frames={1}>
-            <Lightformer intensity={1.5} position={[0, 10, 0]} rotation-x={Math.PI / 2} scale={[60, 60, 1]} />
-          </Environment>
-          <directionalLight
-            position={[12, 20, 8]}
-            intensity={1.6}
-            castShadow={high}
-            shadow-mapSize={[1024, 1024]}
-            shadow-camera-left={-20}
-            shadow-camera-right={20}
-            shadow-camera-top={20}
-            shadow-camera-bottom={-20}
-          />
-        </>
-      )}
+      <InteriorLights />
       <SceneLayoutContext.Provider value={scene}>
         {renovated ? (
           <HqArchitecture activeRoom={activeRoom ? hqInteriorKeys[activeRoom] ?? null : null} overview={overview} />
@@ -442,6 +428,7 @@ export default function OfficeScene({ onContextLost, scene = officeScene, paused
             <Floors />
             <Walls />
             <Furniture />
+            <WorkspaceDetails scene={scene} />
           </>
         )}
         <Stations />

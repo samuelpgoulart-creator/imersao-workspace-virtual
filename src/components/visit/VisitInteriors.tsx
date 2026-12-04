@@ -200,8 +200,12 @@ function createContactShadows(footprints: Rect[]) {
   return shade;
 }
 
-export function FloorContact({ room }: { room: VisitRoom }): ReactNode {
-  const shadows = useMemo(() => createContactShadows(contactFootprints[room.name] ?? []), [room.name]);
+export function ContactShadows({ footprints }: { footprints: Rect[] }): ReactNode {
+  const shadows = useMemo(() => createContactShadows(footprints), [footprints]);
   useEffect(() => () => shadows.dispose(), [shadows]);
   return <primitive object={shadows} />;
+}
+
+export function FloorContact({ room }: { room: VisitRoom }): ReactNode {
+  return <ContactShadows footprints={contactFootprints[room.name]!} />;
 }
