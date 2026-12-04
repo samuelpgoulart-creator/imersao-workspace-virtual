@@ -90,7 +90,7 @@ function PublicOffice() {
                 <SceneBoundary fallback={plan} onFailure={showFallback}>
                   <Suspense fallback={<LoadingScene />}>
                     <div className="absolute inset-0">
-                      <VisitScene selected={selected ?? visitReception} onSelect={selectRoom} onContextLost={showFallback} walk={walk} />
+                      <VisitScene selected={selected ?? visitReception} activeRoom={area} onSelect={selectRoom} onContextLost={showFallback} walk={walk} />
                     </div>
                     <MovementPad walk={walk} />
                   </Suspense>

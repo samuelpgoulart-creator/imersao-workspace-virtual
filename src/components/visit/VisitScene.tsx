@@ -1,46 +1,118 @@
 import { OrbitControls } from "@react-three/drei";
-import { Canvas, useThree } from "@react-three/fiber";
-import { useEffect, useLayoutEffect } from "react";
-import type { OrthographicCamera } from "three";
+import { Canvas, type ThreeEvent, useThree } from "@react-three/fiber";
+import { useEffect, useLayoutEffect, useMemo } from "react";
+import { Shape, ShapeGeometry, type OrthographicCamera } from "three";
+
+import type { Rect, Vec2 } from "@/domain/types";
+import { publicHq, publicVisitBounds, publicVisitExtension, publicVisitHighlights, publicVisitRooms, type VisitRoom, type VisitWalk } from "@/modules/spaces/imersao-public-visit";
+import { visitAuditoriumKey, visitRoomPolygon, visitRoomWalls, type VisitWall } from "@/modules/spaces/imersao-visit-footprint";
+import { sceneMaterials, visitMaterials } from "@/scene/tokens";
 
 import { VisitAvatar } from "./VisitAvatar";
-import type { Rect } from "@/domain/types";
-import { publicHq, publicVisitHighlights, type VisitRoom, type VisitWalk } from "@/modules/spaces/imersao-public-visit";
-import { sceneMaterials } from "@/scene/tokens";
+import { FloorContact, VisitInterior, visitFloorMaterial, visitInterior } from "./VisitInteriors";
 
 type VisitSceneProps = {
   selected: VisitRoom;
+  activeRoom?: string | null;
   walk?: VisitWalk;
   onSelect: (room: VisitRoom) => void;
   onContextLost: () => void;
 };
 
-const centerZ = (publicHq.bounds.min.z + publicHq.bounds.max.z) / 2;
+const centerZ = (publicVisitBounds.min.z + publicVisitBounds.max.z) / 2;
+const roomShells = publicVisitRooms.map((room) => {
+  const auditorium = room.key === visitAuditoriumKey;
+  return {
+    room,
+    polygon: visitRoomPolygon(room.area, auditorium),
+    walls: visitRoomWalls(room.area, auditorium),
+  };
+});
+const extensionPolygon = visitRoomPolygon(publicVisitExtension, true);
+const extensionEdges = extensionPolygon.map((from, i) => ({
+  from,
+  to: extensionPolygon[(i + 1) % extensionPolygon.length]!,
+  high: false,
+}));
+const entranceRooms = new Set(publicVisitHighlights.map(({ key }) => key));
 
-function Box({ at, size, color }: {
-  at: [number, number, number];
-  size: [number, number, number];
-  color: string;
+function Section({ wall, base, height, tone, thickness = 0.22 }: {
+  wall: VisitWall;
+  base: number;
+  height: number;
+  tone: string;
+  thickness?: number;
 }) {
+  const { from, to } = wall;
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
   return (
-    <mesh position={at}>
-      <boxGeometry args={size} />
-      <meshStandardMaterial color={color} roughness={0.86} />
+    <mesh
+      position={[(from.x + to.x) / 2, base + height / 2, (from.z + to.z) / 2]}
+      rotation-y={-Math.atan2(dz, dx)}
+    >
+      <boxGeometry args={[Math.hypot(dx, dz) + 0.08, height, thickness]} />
+      <meshStandardMaterial color={tone} roughness={0.83} />
     </mesh>
   );
 }
 
-function RectBox({ area, height, color, base = 0 }: { area: Rect; height: number; color: string; base?: number }) {
-  const width = area.max.x - area.min.x;
-  const depth = area.max.z - area.min.z;
-  return <Box at={[area.min.x + width / 2, base + height / 2, area.min.z + depth / 2]} size={[width, height, depth]} color={color} />;
+function TallWall({ wall, accent }: { wall: VisitWall; accent: string }) {
+  return (
+    <>
+      <Section wall={wall} base={0.41} height={1.41} tone={accent} />
+      <Section wall={wall} base={1.82} height={2.84} tone={visitMaterials.plaster} />
+    </>
+  );
+}
+
+function Floor({ points, finish, elevation, onClick }: {
+  points: Vec2[];
+  finish?: string;
+  elevation: number;
+  onClick?: ((event: ThreeEvent<MouseEvent>) => void) | undefined;
+}) {
+  const geometry = useMemo(() => {
+    const shape = new Shape();
+    const [first, ...rest] = points;
+    shape.moveTo(first!.x, -first!.z);
+    for (const p of rest) shape.lineTo(p.x, -p.z);
+    shape.closePath();
+    const geometry = new ShapeGeometry(shape);
+    const positions = geometry.getAttribute("position");
+    const uv = geometry.getAttribute("uv");
+    for (let i = 0; i < uv.count; i += 1) uv.setXY(i, positions.getX(i) / 5, positions.getY(i) / 5);
+    return geometry;
+  }, [points]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <mesh position-y={elevation} rotation-x={-Math.PI / 2} geometry={geometry} {...(onClick ? { onClick } : {})}>
+      {finish
+        ? <primitive attach="material" object={visitFloorMaterial(finish)} />
+        : <meshStandardMaterial color={visitMaterials.corridor} roughness={0.88} />}
+    </mesh>
+  );
+}
+
+function Platform({ bounds }: { bounds: Rect }) {
+  const { min, max } = bounds;
+  return (
+    <>
+      <mesh position={[(min.x + max.x) / 2, -0.29, (min.z + max.z) / 2]}>
+        <boxGeometry args={[max.x - min.x, 0.46, max.z - min.z]} />
+        <meshStandardMaterial color={visitMaterials.corridor} roughness={0.88} />
+      </mesh>
+      <Floor points={extensionPolygon} elevation={-0.063} />
+      {extensionEdges.map((wall, index) => <Section key={index} wall={wall} base={-0.52} height={0.46} tone={visitMaterials.corridor} />)}
+    </>
+  );
 }
 
 function FitView({ onContextLost, walking }: { onContextLost: () => void; walking: boolean }) {
   const { camera, size, gl, invalidate } = useThree();
   useLayoutEffect(() => {
     const orthographic = camera as OrthographicCamera;
-    orthographic.zoom = walking ? Math.min(size.width / 24, size.height / 24) : Math.min(size.width / 110, size.height / 80);
+    orthographic.zoom = walking ? Math.min(size.width / 28, size.height / 27) : Math.min(size.width / 114, size.height / 88);
     orthographic.updateProjectionMatrix();
     invalidate();
   }, [camera, invalidate, size.height, size.width, walking]);
@@ -53,83 +125,57 @@ function FitView({ onContextLost, walking }: { onContextLost: () => void; walkin
   return null;
 }
 
-export default function VisitScene({ selected, onSelect, onContextLost, walk }: VisitSceneProps) {
-  const { bounds, areas, walls, furniture, chairs, monitors, plants } = publicHq;
+export default function VisitScene({ selected, activeRoom, onSelect, onContextLost, walk }: VisitSceneProps) {
   return (
     <Canvas
       orthographic
       aria-hidden="true"
       frameloop="demand"
-      dpr={[1, 1.5]}
+      dpr={[1, 1.35]}
       camera={{ position: [70, 76, centerZ + 70], zoom: 5, near: 0.1, far: 320 }}
       gl={{ antialias: true }}
     >
       <color attach="background" args={[sceneMaterials.background]} />
-      <hemisphereLight args={[sceneMaterials.skyLight, sceneMaterials.groundLight, 1.55]} />
-      <directionalLight position={[8, 15, 6]} intensity={2.15} />
+      <hemisphereLight args={[visitMaterials.sky, visitMaterials.bounce, 2.05]} />
+      <directionalLight position={[-12, 20, 15]} color={visitMaterials.sun} intensity={2.4} />
+      <directionalLight position={[9, 10, -13]} color={visitMaterials.fill} intensity={0.45} />
       <FitView onContextLost={onContextLost} walking={Boolean(walk)} />
       {!walk && <OrbitControls target={[0, 0, centerZ]} enablePan={false} enableDamping={false} minPolarAngle={0.32} maxPolarAngle={1.15} minZoom={2} maxZoom={18} />}
-      <RectBox area={bounds} height={0.48} base={-0.52} color={sceneMaterials.floor} />
-      {areas.map((area) => {
-        const room = !walk && publicVisitHighlights.find(({ key }) => key === area.key);
-        const color = sceneMaterials.zones[area.kind as keyof typeof sceneMaterials.zones] ?? sceneMaterials.floor;
-        const key = area.area.min.x + ":" + area.area.min.z;
-        if (!room) return <RectBox key={key} area={area.area} height={0.06} base={-0.06} color={color} />;
+      <Platform bounds={publicHq.bounds} />
+      {roomShells.map(({ room, polygon, walls }) => {
+        const variant = visitInterior(room);
+        const showWalls = walk ? activeRoom === room.key : room.key !== visitAuditoriumKey;
+        const onClick = !walk && entranceRooms.has(room.key) ? (event: ThreeEvent<MouseEvent>) => {
+          if (event.delta > 4) return;
+          event.stopPropagation();
+          onSelect(room);
+        } : undefined;
         return (
-          <group key={key} onClick={(event) => {
-            if (event.delta > 4) return;
-            event.stopPropagation();
-            onSelect(room);
-          }}>
-            <RectBox area={area.area} height={0.06} base={-0.06} color={color} />
+          <group key={room.key}>
+            <Floor points={polygon} finish={variant.finish} elevation={0} onClick={onClick} />
+            {walls.map((wall, index) => (
+              <group key={index}>
+                <Section wall={wall} base={0} height={0.41} tone={variant.accent} />
+                {showWalls && wall.high && <TallWall wall={wall} accent={variant.accent} />}
+              </group>
+            ))}
+            <FloorContact room={room} />
+            <VisitInterior room={room} showWalls={showWalls} />
           </group>
         );
       })}
-      {walls.map((wall, index) => <RectBox key={index} area={wall} height={1.05} color={sceneMaterials.wallLow} />)}
-      {furniture.map((item, index) => {
-        const color = item.kind === "sofa" ? sceneMaterials.furnitureFabric : sceneMaterials.furnitureWood;
-        if (item.kind !== "table") return <RectBox key={index} area={item.rect} height={item.height} color={color} />;
-        const { min, max } = item.rect;
-        return (
-          <group key={index}>
-            <RectBox area={item.rect} height={0.14} base={item.height - 0.14} color={color} />
-            {[min.x + 0.2, max.x - 0.2].flatMap((x) => [min.z + 0.2, max.z - 0.2].map((z) => (
-              <Box key={x + ":" + z} at={[x, (item.height - 0.14) / 2, z]} size={[0.15, item.height - 0.14, 0.15]} color={color} />
-            )))}
-          </group>
-        );
-      })}
-      {chairs.map(({ x, z, facing }) => (
-        <group key={x + ":" + z}>
-          <Box at={[x, 0.35, z]} size={[0.65, 0.7, 0.67]} color={sceneMaterials.furnitureFabric} />
-          <Box at={[x, 0.83, z + (facing === "south" ? -0.28 : 0.28)]} size={[0.65, 0.5, 0.12]} color={sceneMaterials.furnitureFabric} />
-        </group>
-      ))}
-      {monitors.map(({ x, z }) => (
-        <Box key={x + ":" + z} at={[x, 1.04, z - 0.28]} size={[0.6, 0.55, 0.1]} color={sceneMaterials.monitor} />
-      ))}
-      {plants.map(([x = 0, z = 0]) => (
-        <group key={x + ":" + z} position={[x, 0, z]}>
-          <mesh position-y={0.23}>
-            <cylinderGeometry args={[0.32, 0.24, 0.46, 8]} />
-            <meshStandardMaterial color={sceneMaterials.furnitureWood} />
+      {walk ? <VisitAvatar walk={walk} /> : (
+        <group position={[selected.spawn.x, 0.052, selected.spawn.z]}>
+          <mesh rotation-x={-Math.PI / 2}>
+            <ringGeometry args={[0.95, 1.53, 40]} />
+            <meshBasicMaterial color={sceneMaterials.highlight} />
           </mesh>
-          <mesh position-y={0.75}>
-            <icosahedronGeometry args={[0.57, 0]} />
-            <meshStandardMaterial color={sceneMaterials.plant} flatShading />
+          <mesh position-y={0.12}>
+            <sphereGeometry args={[0.53, 12, 8]} />
+            <meshBasicMaterial color={sceneMaterials.monitor} />
           </mesh>
         </group>
-      ))}
-      {walk ? <VisitAvatar walk={walk} /> : <>
-      <mesh position={[selected.spawn.x, 0.035, selected.spawn.z]} rotation-x={-Math.PI / 2}>
-        <ringGeometry args={[0.95, 1.53, 40]} />
-        <meshBasicMaterial color={sceneMaterials.highlight} />
-      </mesh>
-      <mesh position={[selected.spawn.x, 0.11, selected.spawn.z]}>
-        <sphereGeometry args={[0.53, 12, 8]} />
-        <meshBasicMaterial color={sceneMaterials.monitor} />
-      </mesh>
-      </>}
+      )}
     </Canvas>
   );
 }

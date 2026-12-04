@@ -36,3 +36,12 @@ export const sceneMaterials = {
     lab: "#8eaec4",
   },
 } as const;
+
+export const visitMaterials = {
+  plaster: "#eae3d9",
+  corridor: "#514d54",
+  sky: "#fff4de",
+  bounce: "#8f817c",
+  sun: "#fff2dd",
+  fill: "#dae5fa",
+};
