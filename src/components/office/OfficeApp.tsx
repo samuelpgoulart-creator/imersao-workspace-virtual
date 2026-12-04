@@ -27,7 +27,7 @@ import { resolveAppearance } from "./appearances";
 import { AvatarEditor } from "./AvatarEditor";
 import { compactAvatarName } from "@/modules/identity/avatar";
 import { avatarState } from "./avatar-state";
-import { activeOfficeLayout, arriveAt, officeLayouts, selectOfficeLayout, type OfficeLayoutKey } from "./layout-state";
+import { activeOfficeLayout, arriveAt, officeLayoutFor, officeLayouts, selectOfficeLayout, type OfficeLayoutKey } from "./layout-state";
 import { installOfficeDebug } from "./debug";
 import { CallPanel } from "./CallPanel";
 import { ProjectsAgentPanel } from "./ProjectsAgentPanel";
@@ -208,7 +208,7 @@ function OfficeShell({ ctx, userId, defaultLayout }: { ctx: WorkspaceContext; us
   const [sceneEnabled, setSceneEnabled] = useState(true);
   const [section, setSection] = useState<OfficeSection>("map");
   const layoutKey = useOffice((s) => s.layoutKey);
-  const selectedLayout = officeLayouts[layoutKey];
+  const selectedLayout = officeLayoutFor(layoutKey, ctx.workspaceId);
   const showSceneRef = useRef(false);
   const [pageVisible, setPageVisible] = useState(true);
   const [sceneError, setSceneError] = useState<null | "crash" | "context">(null);
@@ -235,7 +235,7 @@ function OfficeShell({ ctx, userId, defaultLayout }: { ctx: WorkspaceContext; us
     try {
       saved = window.localStorage.getItem(`imersao:office-layout:${ctx.workspaceId}`);
     } catch { /* Use the workspace default when local storage is unavailable. */ }
-    selectOfficeLayout(resolveOfficeLayoutKey(ctx.workspaceId, defaultLayout, saved));
+    selectOfficeLayout(resolveOfficeLayoutKey(ctx.workspaceId, defaultLayout, saved), ctx.workspaceId);
     return () => avatarState.keys.clear();
   }, [ctx.workspaceId, defaultLayout]);
   useEffect(() => {
@@ -249,7 +249,7 @@ function OfficeShell({ ctx, userId, defaultLayout }: { ctx: WorkspaceContext; us
 
   function changeLayout(key: OfficeLayoutKey) {
     if (callActiveRef.current) return;
-    selectOfficeLayout(key);
+    selectOfficeLayout(key, ctx.workspaceId);
     try { window.localStorage.setItem(`imersao:office-layout:${ctx.workspaceId}`, key); } catch { /* In-memory selection remains usable. */ }
   }
 
@@ -718,7 +718,8 @@ function DirectMode({
   const currentRoom = useOffice((s) => s.currentRoom);
   const nearby = useOffice((s) => s.nearbyStation);
   const layoutKey = useOffice((s) => s.layoutKey);
-  const { scene, descriptions, name } = officeLayouts[layoutKey];
+  const layoutWorkspaceId = useOffice((s) => s.layoutWorkspaceId);
+  const { scene, descriptions, name } = officeLayoutFor(layoutKey, layoutWorkspaceId);
   const officeV1 = scene.layout;
   const panelRef = useRef<HTMLElement>(null);
   useEffect(() => {

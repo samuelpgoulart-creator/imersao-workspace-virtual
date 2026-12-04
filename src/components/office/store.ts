@@ -29,6 +29,7 @@ export interface OnlinePerson {
 
 export interface OfficeState {
   layoutKey: OfficeLayoutKey;
+  layoutWorkspaceId: string | null;
   overview: boolean;
   connection: ConnectionState;
   online: OnlinePerson[];
@@ -53,6 +54,7 @@ type Persisted = Pick<OfficeState, "status" | "reducedMotion" | "quality" | "sho
 
 let state: OfficeState = {
   layoutKey: "office-v1",
+  layoutWorkspaceId: null,
   overview: false,
   connection: "connecting",
   online: [],

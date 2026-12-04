@@ -132,12 +132,11 @@
 }
 
 .public-visit {
-  background-image: url("/imersao-faixa-capa.jpg");
+  background-image: linear-gradient(180deg, transparent 2rem, rgb(0 0 0 / 0.36) 8rem, transparent 18rem), url("/imersao-faixa-capa.jpg");
   background-color: var(--color-background);
-  background-blend-mode: soft-light;
   background-position: center top;
   background-repeat: no-repeat;
-  background-size: 100% clamp(13rem, 22vw, 19rem);
+  background-size: 100% clamp(13rem, 24vw, 22rem);
 }
 
 .smartplace-home .home-entry {

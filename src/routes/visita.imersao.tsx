@@ -1,11 +1,13 @@
 import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Suspense, lazy, useCallback, useState } from "react";
 
-import { FloorPlan, LoadingScene, mapUrl, SceneBoundary } from "@/components/visit/VisitViewport";
+import { visitSearch } from "@/modules/spaces/imersao-public-visit";
+import { FloorPlan, LoadingScene, SceneBoundary, VisitBackLink } from "@/components/visit/VisitViewport";
 
 const VisitScene = lazy(() => import("@/components/visit/VisitScene"));
 export const Route = createFileRoute("/visita/imersao")({
+  validateSearch: visitSearch,
   head: () => ({
     meta: [
       { title: "Visita à Imersão Virtual · SmartPlace" },
@@ -16,6 +18,7 @@ export const Route = createFileRoute("/visita/imersao")({
 });
 
 function ImersaoVisit() {
+  const search = Route.useSearch();
   const [showFloorPlan, setShowFloorPlan] = useState(false);
   const showFallback = useCallback(() => setShowFloorPlan(true), []);
   const plan = <FloorPlan selected={null} />;
@@ -24,10 +27,7 @@ function ImersaoVisit() {
     <div className="public-visit min-h-dvh">
       <header className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-8">
         <img src="/smartplace-logo.png" width={1459} height={651} alt="SmartPlace" className="-my-2 -ml-3 h-auto w-33 sm:w-40" />
-        <a href={mapUrl} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 bg-black/35 px-3 text-sm font-semibold hover:bg-white/10 sm:px-4">
-          <ArrowLeft aria-hidden="true" className="size-4" />
-          Voltar ao mapa
-        </a>
+        <VisitBackLink home={search.origem === "smartplace"} />
       </header>
 
       <main className="mx-auto max-w-7xl px-4 pb-8 sm:px-8 sm:pb-12">
@@ -36,7 +36,7 @@ function ImersaoVisit() {
           <p className="max-w-2xl text-sm leading-relaxed text-white/80 sm:text-base">
             Conheça a Sede Empresarial da Imersão Virtual. Entre como visitante e explore os ambientes com seu avatar.
           </p>
-          <Link to="/visita/imersao/escritorio" className="mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90 sm:w-auto">
+          <Link to="/visita/imersao/escritorio" search={search} className="mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90 sm:w-auto">
             Entrar no escritório <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         </div>

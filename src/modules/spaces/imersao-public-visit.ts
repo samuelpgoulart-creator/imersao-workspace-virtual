@@ -98,3 +98,7 @@ export type VisitWalk = {
 };
 
 export { publicHq };
+
+export function visitSearch(search: Record<string, unknown>): { origem?: "smartplace" } {
+  return search["origem"] === "smartplace" ? { origem: "smartplace" } : {};
+}

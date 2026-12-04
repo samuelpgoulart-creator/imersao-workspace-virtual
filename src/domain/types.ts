@@ -77,6 +77,8 @@ export interface LayoutTemplate {
   mode: WorkspaceMode;
   bounds: Rect;
   entryPoints: readonly Vec2[];
+  /** Visual arrivals after an already authorized call connection. */
+  callArrivals?: Readonly<Record<string, Vec2>>;
   rooms: readonly Omit<Room, "id" | "workspaceId" | "spaceId">[];
   obstacles: readonly Rect[];
   workstations: readonly Omit<Workstation, "id" | "workspaceId" | "roomId">[];

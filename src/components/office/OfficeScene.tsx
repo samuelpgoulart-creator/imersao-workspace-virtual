@@ -1,15 +1,20 @@
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { sceneSeats, seatFootprint } from "@/modules/spaces/scene-layout";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
+import { visitFloorMaterial } from "@/components/visit/VisitInteriors";
+import { HqArchitecture, HqLights } from "@/components/visit/HqArchitecture";
+import { hqInteriorKeys } from "@/modules/spaces/imersao-hq-renovated";
+import { interiorScale } from "@/modules/spaces/imersao-visit-footprint";
 import type { Rect } from "@/domain/types";
 import { interpolate } from "@/modules/presence/position";
 import { nearestStation, roomAt, step } from "@/modules/spaces/navigation";
 import { officeScene } from "@/modules/spaces/office-v1";
 import type { SceneLayout } from "@/modules/spaces/scene-layout";
-import { sceneMaterials } from "@/scene/tokens";
+import { sceneMaterials, visitMaterials } from "@/scene/tokens";
 
 import { resolveAppearance } from "./appearances";
 import { AvatarFigure } from "./AvatarFigure";
@@ -25,6 +30,7 @@ const useScene = () => useContext(SceneLayoutContext);
 
 const CAMERA_OFFSET = new THREE.Vector3(70, 70, 70);
 const WALL_HEIGHT = 1.1;
+const bevel = new RoundedBoxGeometry(1, 1, 1, 1, 0.075);
 
 /** One shared unit box for every wall, desk and pedestal (scaled per mesh). */
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
@@ -37,7 +43,7 @@ function useMaterial(color: string) {
 }
 
 /** Reuse one geometry and draw call for repeated furniture/walls. */
-function Blocks({ items, material }: { items: readonly { rect: Rect; height: number; y?: number }[]; material: THREE.Material }) {
+function Blocks({ items, material, geometry = unitBox }: { items: readonly { rect: Rect; height: number; y?: number }[]; material: THREE.Material; geometry?: THREE.BufferGeometry }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
     const mesh = ref.current;
@@ -54,30 +60,20 @@ function Blocks({ items, material }: { items: readonly { rect: Rect; height: num
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
   }, [items]);
-  return <instancedMesh ref={ref} args={[unitBox, material, items.length]} castShadow receiveShadow dispose={null} />;
+  return items.length > 0 ? <instancedMesh ref={ref} args={[geometry, material, items.length]} castShadow receiveShadow dispose={null} /> : null;
 }
 
-function useFloorMaterial(color: string) {
-  const material = useMaterial(color);
-  useEffect(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 64;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.fillStyle = color;
-    ctx.fillRect(0, 0, 64, 64);
-    ctx.globalAlpha = 0.12;
-    ctx.strokeStyle = sceneMaterials.floorGrid;
-    ctx.strokeRect(0, 0, 64, 64);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(8, 8);
-    material.map = texture;
-    material.needsUpdate = true;
-    return () => { material.map = null; texture.dispose(); };
-  }, [material, color]);
-  return material;
+function RoomFloor({ area, kind }: { area: Rect; kind: keyof typeof sceneMaterials.zones }) {
+  const material = useMemo(() => {
+    const finish = ["xr_lab", "lab"].includes(kind) ? "tile" : "oak";
+    const map = visitFloorMaterial(finish).map!.clone();
+    map.repeat.set((area.max.x - area.min.x) / 5, (area.max.z - area.min.z) / 5);
+    map.needsUpdate = true;
+    const tint = new THREE.Color("#ffffff").lerp(new THREE.Color(sceneMaterials.zones[kind]), 0.34);
+    return new THREE.MeshStandardMaterial({ color: tint, map, roughness: 0.88 });
+  }, [area, kind]);
+  useEffect(() => () => { material.map?.dispose(); material.dispose(); }, [material]);
+  return <Block rect={area} height={0.05} y={-0.05} material={material} />;
 }
 
 function Block({ rect, height, y = 0, material }: { rect: Rect; height: number; y?: number; material: THREE.Material }) {
@@ -96,31 +92,22 @@ function Block({ rect, height, y = 0, material }: { rect: Rect; height: number; 
 }
 
 function Floors() {
-  const mats = {
-    reception: useFloorMaterial(sceneMaterials.zones.reception),
-    operations: useFloorMaterial(sceneMaterials.zones.operations),
-    meeting: useFloorMaterial(sceneMaterials.zones.meeting),
-    xr_lab: useFloorMaterial(sceneMaterials.zones.xr_lab),
-    lounge: useFloorMaterial(sceneMaterials.zones.lounge),
-    classroom: useFloorMaterial(sceneMaterials.zones.classroom),
-    group_tables: useFloorMaterial(sceneMaterials.zones.group_tables),
-    lab: useFloorMaterial(sceneMaterials.zones.lab),
-  } as const;
   const { layout: officeV1 } = useScene();
-  const base = useMaterial(sceneMaterials.floor);
+  const base = useMaterial(visitMaterials.corridor);
   const b = officeV1.bounds;
   return (
     <group>
       <Block rect={{ min: { x: b.min.x - 0.6, z: b.min.z - 0.6 }, max: { x: b.max.x + 0.6, z: b.max.z + 0.6 } }} height={0.3} y={-0.32} material={base} />
       {officeV1.rooms.map((r) => (
-        <Block key={r.key} rect={r.area} height={0.04} y={-0.04} material={mats[r.kind as keyof typeof mats] ?? base} />
+        <RoomFloor key={r.key} area={r.area} kind={r.kind} />
       ))}
     </group>
   );
 }
 
 function Walls() {
-  const wall = useMaterial(sceneMaterials.wallLow);
+  const wall = useMaterial(visitMaterials.plaster);
+  const cap = useMaterial(visitMaterials.wood);
   const { layout: officeV1, walls: officeWalls } = useScene();
   const b = officeV1.bounds;
   const t = 0.15;
@@ -130,32 +117,94 @@ function Walls() {
   ];
   return (
     <group>
-      <Blocks items={[...officeWalls, ...perimeter].map((rect) => ({ rect, height: WALL_HEIGHT }))} material={wall} />
+      <Blocks items={[...officeWalls, ...perimeter].map((rect) => ({ rect, height: WALL_HEIGHT - 0.06 }))} material={wall} />
+      <Blocks items={[...officeWalls, ...perimeter].map((rect) => ({ rect, height: 0.06, y: WALL_HEIGHT - 0.06 }))} material={cap} />
     </group>
   );
 }
 
+const rectangle = (x: number, z: number, w: number, d: number): Rect => ({
+  min: { x, z }, max: { x: x + w, z: z + d },
+});
+
 function Furniture() {
-  const wood = useMaterial(sceneMaterials.furnitureWood);
-  const fabric = useMaterial(sceneMaterials.furnitureFabric);
-  const platform = useMaterial(sceneMaterials.platform);
-  const monitor = useMaterial(sceneMaterials.monitor);
+  const wood = useMaterial(visitMaterials.wood);
+  const walnut = useMaterial(visitMaterials.walnut);
+  const canvas = useMaterial(visitMaterials.plaster);
+  const fabric = useMaterial(visitMaterials.fabric);
+  const chair = useMaterial(visitMaterials.chair);
+  const metal = useMaterial(sceneMaterials.monitor);
   const plant = useMaterial(sceneMaterials.plant);
-  const { furniture: officeFurniture, plants, desks, seats } = useScene();
-  const deskTops = officeFurniture.filter((f) => f.kind === "desk" || f.kind === "table").map((f) => ({ rect: f.rect, height: 0.12, y: f.height - 0.12 }));
-  const legs = officeFurniture.filter((f) => f.kind === "desk" || f.kind === "table").flatMap((f) => [f.rect.min.x + 0.15, f.rect.max.x - 0.3].map((x) => ({ rect: { min: { x, z: f.rect.min.z + 0.15 }, max: { x: x + 0.15, z: f.rect.max.z - 0.15 } }, height: f.height - 0.12 })));
-  const chairs = sceneSeats({ desks, seats });
+  const { furniture, plants, desks, seats, layout } = useScene();
+  const counters = furniture.filter(({ key }) => key === "balcao" || key === "reception-desk");
+  const tables = furniture.filter(({ kind, key }) => (kind === "desk" || kind === "table") && !counters.some((item) => item.key === key));
+  const stools = sceneSeats({ desks, seats });
+  const tableLegs = tables.flatMap(({ rect: { min, max }, height }) =>
+    [min.x + 0.08, max.x - 0.19].flatMap((x) =>
+      [min.z + 0.08, max.z - 0.19].map((z) => ({ rect: rectangle(x, z, 0.11, 0.11), height: height - 0.1 })),
+    ),
+  );
+  const counterSlats = counters.flatMap(({ rect: { min, max }, height }) => {
+    const count = Math.ceil((max.x - min.x) / 0.21);
+    return Array.from({ length: count - 1 }, (_, i) => ({
+      rect: rectangle(min.x + (i + 0.5) * (max.x - min.x) / count, max.z - 0.06, 0.07, Math.min(0.06, max.z - min.z)),
+      height: height - 0.13,
+    }));
+  });
+  const backrests = stools.filter((s) => s.kind !== "stool").map((s) => {
+    const rect = s.facing === "west" ? rectangle(s.x + 0.20, s.z - 0.24, 0.08, 0.48)
+      : s.facing === "east" ? rectangle(s.x - 0.28, s.z - 0.24, 0.08, 0.48)
+      : rectangle(s.x - 0.24, s.z + (s.facing === "south" ? -0.28 : 0.20), 0.48, 0.08);
+    return { rect, height: 0.43, y: 0.5 };
+  });
+  const sofas = furniture.filter(({ kind }) => kind === "sofa");
+  const cushions = sofas.filter(({ key }) => !key.endsWith("costas")).flatMap(({ rect: { min, max }, height }) => {
+    const count = Math.max(2, Math.floor((max.x - min.x) / 1.2));
+    const width = (max.x - min.x) / count;
+    return Array.from({ length: count }, (_, i) => ({
+      rect: rectangle(min.x + i * width + 0.06, min.z + 0.07, width - 0.12, (max.z - min.z) * 0.7),
+      y: height * 0.48,
+      height: 0.15,
+    }));
+  });
+  const workDesks = layout.mode === "teaching" ? [] : tables.filter(({ key }) => /ops-desk|posto|sales|finance|support|projects|legal|research|administrative/.test(key));
   return (
     <group>
-      <Blocks items={[...deskTops, ...legs, ...officeFurniture.filter((f) => f.kind === "bench")]} material={wood} />
-      <Blocks items={officeFurniture.filter((f) => f.kind === "sofa")} material={fabric} />
-      <Blocks items={officeFurniture.filter((f) => f.kind === "platform")} material={platform} />
-      <Blocks items={chairs.map((p) => ({ rect: seatFootprint(p), height: 0.1, y: 0.4 }))} material={fabric} />
-      <Blocks items={chairs.filter((p) => p.kind !== "stool").map((p) => ({ rect: { min: { x: p.x - 0.3, z: p.z + (p.facing === "south" ? -0.3 : 0.2) }, max: { x: p.x + 0.3, z: p.z + (p.facing === "south" ? -0.2 : 0.3) } }, height: 0.45, y: 0.5 }))} material={fabric} />
-      <Blocks items={chairs.flatMap((p) => [-0.23, 0.15].flatMap((dx) => [-0.23, 0.15].map((dz) => ({ rect: { min: { x: p.x + dx, z: p.z + dz }, max: { x: p.x + dx + 0.08, z: p.z + dz + 0.08 } }, height: 0.4 }))))} material={wood} />
-      <Blocks items={desks?.map((d) => ({ rect: { min: { x: d.position.x - 0.3, z: d.position.z - 0.2 }, max: { x: d.position.x + 0.3, z: d.position.z - 0.12 } }, height: 0.45, y: 0.75 })) ?? []} material={monitor} />
-      {plants.map(([x, z], i) => (
-        <mesh key={i} geometry={pedestal} material={plant} position={[x ?? 0, 0.45, z ?? 0]} scale={[1, 1.4, 1]} castShadow />
+      <Blocks items={tables.map(({ rect, height }) => ({ rect, height: 0.11, y: height - 0.11 }))} material={wood} geometry={bevel} />
+      <Blocks items={tableLegs} material={metal} />
+      <Blocks items={counters.map(({ rect, height }) => ({ rect, height: height - 0.1 }))} material={walnut} geometry={bevel} />
+      <Blocks items={counterSlats} material={wood} />
+      <Blocks items={counters.map(({ rect, height }) => ({ rect, height: 0.1, y: height - 0.1 }))} material={canvas} geometry={bevel} />
+      <Blocks items={furniture.filter(({ kind }) => kind === "bench")} material={walnut} geometry={bevel} />
+      <Blocks items={furniture.filter(({ kind }) => kind === "platform")} material={chair} geometry={bevel} />
+      <Blocks items={sofas.map(({ key, rect, height }) => ({
+        rect,
+        height: key.endsWith("costas") ? height : height * 0.54,
+      }))} material={fabric} geometry={bevel} />
+      <Blocks items={sofas.filter(({ key }) => !key.endsWith("costas") && !key.endsWith("assento")).map(({ rect: { min, max }, height }) => ({
+        rect: rectangle(min.x, max.z - 0.25, max.x - min.x, 0.25), y: height * 0.46, height: height * 0.54,
+      }))} material={fabric} geometry={bevel} />
+      <Blocks items={cushions} material={fabric} geometry={bevel} />
+      <Blocks items={stools.map((s) => ({ rect: seatFootprint(s), height: 0.12, y: 0.38 }))} material={chair} geometry={bevel} />
+      <Blocks items={backrests} material={chair} geometry={bevel} />
+      <Blocks items={stools.flatMap((s) => [-0.22, 0.14].flatMap((dx) => [-0.22, 0.14].map((dz) => ({
+        rect: rectangle(s.x + dx, s.z + dz, 0.065, 0.065), height: 0.4,
+      })) ))} material={metal} />
+      <Blocks items={workDesks.map(({ rect: { min, max }, height }) => ({
+        rect: rectangle((min.x + max.x) / 2 - 0.22, min.z + 0.16, 0.44, 0.11), y: height + 0.16, height: 0.32,
+      }))} material={metal} geometry={bevel} />
+      <Blocks items={workDesks.map(({ rect: { min, max }, height }) => ({
+        rect: rectangle((min.x + max.x) / 2 - 0.05, min.z + 0.18, 0.1, 0.12), y: height, height: 0.19,
+      }))} material={metal} />
+      {plants.map(([x, z]) => (
+        <group key={x + ":" + z} position={[x, 0, z]}>
+          <mesh geometry={pedestal} material={canvas} position-y={0.2} scale={[0.62, 0.46, 0.62]} />
+          {[-1, 0, 1].map((leaf) => (
+            <mesh key={leaf} material={plant} position={[leaf * 0.16, 0.60 + (1 - Math.abs(leaf)) * 0.15, 0]} rotation-z={leaf * -0.40} scale={[0.17, 0.37, 0.16]}>
+              <icosahedronGeometry args={[1, 1]} />
+            </mesh>
+          ))}
+        </group>
       ))}
     </group>
   );
@@ -194,6 +243,7 @@ function Stations() {
 }
 
 function Avatar() {
+  const scale = useScene().appearance === "imersao-renovated" ? interiorScale : 1;
   const profile = useOffice((s) => s.profile);
 
   const ref = useRef<THREE.Group>(null);
@@ -205,7 +255,7 @@ function Avatar() {
   });
   return (
     <group ref={ref}>
-      <AvatarFigure appearance={profile?.appearance ?? resolveAppearance("terracota")} />
+      <group scale={scale}><AvatarFigure appearance={profile?.appearance ?? resolveAppearance("terracota")} /></group>
     </group>
   );
 }
@@ -215,6 +265,7 @@ function RemoteAvatar({ userId, appearance }: { userId: string; appearance: Avat
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
   const v = useRef(new THREE.Vector3());
+  const scale = useScene().appearance === "imersao-renovated" ? interiorScale : 1;
   useFrame((_, delta) => {
     const g = ref.current;
     const r = remotes.get(userId);
@@ -232,7 +283,7 @@ function RemoteAvatar({ userId, appearance }: { userId: string; appearance: Avat
     g.position.set(r.x, 0, r.z);
     g.rotation.y = r.h;
     if (label) {
-      v.current.set(r.x, 2, r.z).project(camera);
+      v.current.set(r.x, 2 * scale, r.z).project(camera);
       label.style.display = "";
       const px = Math.max(label.offsetWidth / 2 + 4, Math.min(size.width - label.offsetWidth / 2 - 4, ((v.current.x + 1) / 2) * size.width));
       label.style.transform = `translate(-50%, -100%) translate(${px}px, ${((1 - v.current.y) / 2) * size.height}px)`;
@@ -240,7 +291,7 @@ function RemoteAvatar({ userId, appearance }: { userId: string; appearance: Avat
   });
   return (
     <group ref={ref} visible={false}>
-      <AvatarFigure appearance={appearance} />
+      <group scale={scale}><AvatarFigure appearance={appearance} /></group>
     </group>
   );
 }
@@ -267,14 +318,17 @@ function Stepper() {
   const lastTick = useRef(-1);
   const frames = useRef({ count: 0, elapsed: 0 });
   const target = useRef(new THREE.Vector3());
-  const { layout: officeV1 } = useScene();
+  const { layout: officeV1, appearance } = useScene();
+  const renovated = appearance === "imersao-renovated";
+  const cameraSide = useRef(1);
+  const cameraOffset = useRef(new THREE.Vector3());
 
   useFrame((_, delta) => {
     const s = getOfficeState();
     const input = readMoveInput();
     if ((input.forward !== 0 || input.right !== 0) && !s.openStation) {
       const before = avatarState.position;
-      const after = step(officeV1, before, input, delta);
+      const after = step(officeV1, before, { forward: cameraSide.current * input.forward, right: cameraSide.current * input.right }, delta);
       const dx = after.x - before.x;
       const dz = after.z - before.z;
       if (dx !== 0 || dz !== 0) avatarState.heading = Math.atan2(dx, dz);
@@ -289,12 +343,17 @@ function Stepper() {
     const overview = getOfficeState().overview && officeV1.mode === "work";
     const b = officeV1.bounds;
     target.current.set(overview ? (b.min.x + b.max.x) / 2 : avatarState.position.x, 0, overview ? (b.min.z + b.max.z) / 2 : avatarState.position.z);
-    const desired = target.current.clone().add(CAMERA_OFFSET);
-    const snap = s.reducedMotion || lastTick.current !== s.recenterTick;
+    const previousSide = cameraSide.current;
+    if (!renovated || overview || (input.forward === 0 && input.right === 0) || lastTick.current !== s.recenterTick) {
+      cameraSide.current = renovated && !overview && room === "auditorium" ? -1 : 1;
+    }
+    const offset = cameraOffset.current.set(CAMERA_OFFSET.x * cameraSide.current, CAMERA_OFFSET.y, CAMERA_OFFSET.z * cameraSide.current);
+    const desired = target.current.clone().add(offset);
+    const snap = s.reducedMotion || lastTick.current !== s.recenterTick || previousSide !== cameraSide.current;
     lastTick.current = s.recenterTick;
     if (snap) camera.position.copy(desired);
     else camera.position.lerp(desired, 1 - Math.exp(-6 * Math.min(delta, 0.05)));
-    camera.lookAt(camera.position.clone().sub(CAMERA_OFFSET));
+    camera.lookAt(camera.position.clone().sub(offset));
     const ortho = camera as THREE.OrthographicCamera;
     const diagonal = (b.max.x - b.min.x + b.max.z - b.min.z) * Math.SQRT1_2;
     const fitZoom = Math.min(size.width / (diagonal + 8), size.height / (diagonal * Math.sqrt(1 / 3) + 8));
@@ -306,7 +365,7 @@ function Stepper() {
 
     const label = avatarState.labelEl;
     if (label) {
-      labelPos.current.set(avatarState.position.x, 2, avatarState.position.z).project(camera);
+      labelPos.current.set(avatarState.position.x, renovated ? 2 * interiorScale : 2, avatarState.position.z).project(camera);
       const w = size.width;
       const h = size.height;
       const px = Math.max(label.offsetWidth / 2 + 4, Math.min(w - label.offsetWidth / 2 - 4, ((labelPos.current.x + 1) / 2) * w));
@@ -335,12 +394,15 @@ export default function OfficeScene({ onContextLost, scene = officeScene, paused
   }, []);
   const quality = useOffice((s) => s.quality);
   const high = quality === "high";
+  const renovated = scene.appearance === "imersao-renovated";
+  const activeRoom = useOffice((state) => renovated ? state.currentRoom : null);
+  const overview = useOffice((state) => renovated && state.overview);
   return (
     <Canvas
       key={quality}
       frameloop={paused ? "never" : "always"}
       orthographic
-      shadows={high}
+      shadows={high && !renovated}
       dpr={high ? [1, 1.5] : 1}
       gl={{ antialias: high, powerPreference: "high-performance" }}
       camera={{ position: [70, 70, 70], zoom: 42, near: 0.1, far: 400 }}
@@ -354,29 +416,39 @@ export default function OfficeScene({ onContextLost, scene = officeScene, paused
       aria-hidden="true"
     >
       <color attach="background" args={[sceneMaterials.background]} />
-      <hemisphereLight args={[sceneMaterials.skyLight, sceneMaterials.groundLight, 1.1]} />
-      <Environment resolution={64} frames={1}>
-        <Lightformer intensity={1.5} position={[0, 10, 0]} rotation-x={Math.PI / 2} scale={[60, 60, 1]} />
-      </Environment>
-      <directionalLight
-        position={[12, 20, 8]}
-        intensity={1.6}
-        castShadow={high}
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-20}
-        shadow-camera-right={20}
-        shadow-camera-top={20}
-        shadow-camera-bottom={-20}
-      />
+      {renovated ? <HqLights /> : (
+        <>
+          <hemisphereLight args={[sceneMaterials.skyLight, sceneMaterials.groundLight, 1.4]} />
+          <Environment resolution={64} frames={1}>
+            <Lightformer intensity={1.5} position={[0, 10, 0]} rotation-x={Math.PI / 2} scale={[60, 60, 1]} />
+          </Environment>
+          <directionalLight
+            position={[12, 20, 8]}
+            intensity={1.6}
+            castShadow={high}
+            shadow-mapSize={[1024, 1024]}
+            shadow-camera-left={-20}
+            shadow-camera-right={20}
+            shadow-camera-top={20}
+            shadow-camera-bottom={-20}
+          />
+        </>
+      )}
       <SceneLayoutContext.Provider value={scene}>
-      <Floors />
-      <Walls />
-      <Furniture />
-      <Stations />
-      {scene.label && <SceneLabels scene={scene} />}
-      <Avatar />
-      <RemoteAvatars />
-      <Stepper />
+        {renovated ? (
+          <HqArchitecture activeRoom={activeRoom ? hqInteriorKeys[activeRoom] ?? null : null} overview={overview} />
+        ) : (
+          <>
+            <Floors />
+            <Walls />
+            <Furniture />
+          </>
+        )}
+        <Stations />
+        {scene.label && <SceneLabels scene={scene} />}
+        <Avatar />
+        <RemoteAvatars />
+        <Stepper />
       </SceneLayoutContext.Provider>
     </Canvas>
   );

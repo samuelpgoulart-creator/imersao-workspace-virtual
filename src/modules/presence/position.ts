@@ -8,6 +8,7 @@ export const POSITION_EVENT = "pos";
 export const MAX_POSITION_HZ = 8;
 export const MIN_SEND_INTERVAL_MS = 1000 / MAX_POSITION_HZ;
 export const WORLD_LIMIT = 50;
+export const WORLD_Z_LIMIT = 53; // Includes the renovated HQ auditorium and its platform.
 
 export const positionEventSchema = z
   .object({
@@ -15,7 +16,7 @@ export const positionEventSchema = z
     u: z.string().uuid(), // claimed user id (unverified; checked against membership + presence)
     q: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER), // sequence
     x: z.number().finite().min(-WORLD_LIMIT).max(WORLD_LIMIT),
-    z: z.number().finite().min(-WORLD_LIMIT).max(WORLD_LIMIT),
+    z: z.number().finite().min(-WORLD_LIMIT).max(WORLD_Z_LIMIT),
     h: z.number().finite().min(-10).max(10), // heading (radians)
   })
   .strict();

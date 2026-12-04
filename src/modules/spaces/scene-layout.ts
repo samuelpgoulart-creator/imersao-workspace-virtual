@@ -6,7 +6,7 @@ export interface SceneSeat {
   x: number;
   z: number;
   furnitureKey: string;
-  facing?: "north" | "south";
+  facing?: "north" | "south" | "east" | "west";
   kind?: "chair" | "stool";
 }
 
@@ -15,6 +15,7 @@ export const seatFootprint = (p: SceneSeat): Rect => ({ min: { x: p.x - 0.3, z: 
 /** What the 3D engine draws; rules (collision, rooms) come from `layout`. */
 export interface SceneLayout {
   layout: LayoutTemplate;
+  appearance?: "imersao-renovated";
   walls: readonly Rect[];
   furniture: readonly { key: string; kind: FurnitureKind; rect: Rect; height: number }[];
   plants: readonly (readonly [number, number])[];

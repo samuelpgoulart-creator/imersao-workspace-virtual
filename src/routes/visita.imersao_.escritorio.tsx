@@ -2,12 +2,13 @@ import { ClientOnly, createFileRoute } from "@tanstack/react-router";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Map as MapIcon } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 
-import { FloorPlan, LoadingScene, mapUrl, SceneBoundary } from "@/components/visit/VisitViewport";
-import { publicVisitRooms, visitReception, visitKeys, type VisitRoom, type VisitWalk } from "@/modules/spaces/imersao-public-visit";
+import { FloorPlan, LoadingScene, SceneBoundary, VisitBackLink } from "@/components/visit/VisitViewport";
+import { publicVisitRooms, visitReception, visitKeys, visitSearch, type VisitRoom, type VisitWalk } from "@/modules/spaces/imersao-public-visit";
 
 const VisitScene = lazy(() => import("@/components/visit/VisitScene"));
 
 export const Route = createFileRoute("/visita/imersao_/escritorio")({
+  validateSearch: visitSearch,
   head: () => ({ meta: [{ title: "Sede Empresarial · SmartPlace" }] }),
   component: PublicOffice,
 });
@@ -20,6 +21,7 @@ const directions = [
 ] as const;
 
 function PublicOffice() {
+  const search = Route.useSearch();
   const [area, setArea] = useState<string | null>(visitReception.key);
   const [showFloorPlan, setShowFloorPlan] = useState(false);
   const [walk] = useState<VisitWalk>(() => ({
@@ -71,9 +73,7 @@ function PublicOffice() {
     <div className="public-visit min-h-dvh">
       <header className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-8">
         <img src="/smartplace-logo.png" width={1459} height={651} alt="SmartPlace" className="-my-2 -ml-3 w-33 sm:w-40" />
-        <a href={mapUrl} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 bg-black/35 px-3 text-sm font-semibold hover:bg-white/10 sm:px-4">
-          <ArrowLeft aria-hidden="true" className="size-4" /> Voltar ao mapa
-        </a>
+        <VisitBackLink home={search.origem === "smartplace"} />
       </header>
       <main className="mx-auto max-w-7xl px-4 pb-6 sm:px-8">
         <h1 className="pt-2 text-2xl tracking-tight sm:text-4xl">Sede Empresarial</h1>

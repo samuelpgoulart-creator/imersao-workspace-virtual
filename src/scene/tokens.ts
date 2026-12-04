@@ -44,4 +44,8 @@ export const visitMaterials = {
   bounce: "#8f817c",
   sun: "#fff2dd",
   fill: "#dae5fa",
+  wood: "#b27a4e",
+  walnut: "#674a3d",
+  fabric: "#b5674e",
+  chair: "#496f75",
 };

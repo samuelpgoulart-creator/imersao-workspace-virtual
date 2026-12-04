@@ -1,5 +1,5 @@
 import type { LayoutTemplate, Rect } from "@/domain/types";
-import type { SceneLayout } from "./scene-layout";
+import { seatFootprint, type SceneLayout, type SceneSeat } from "./scene-layout";
 
 const r = (x1: number, z1: number, x2: number, z2: number): Rect => ({ min: { x: x1, z: z1 }, max: { x: x2, z: z2 } });
 const T = 0.15;
@@ -29,6 +29,19 @@ export const teachingFurniture: SceneLayout["furniture"] = [
   { key: "lab-platform", kind: "platform", rect: r(10.5, -5, 13.5, -2), height: 0.25 },
 ];
 
+const teachingSeats: readonly SceneSeat[] = [
+  ...desks.map(({ key, rect }): SceneSeat => ({
+    x: rect.max.x + 0.53,
+    z: (rect.min.z + rect.max.z) / 2,
+    furnitureKey: key,
+    facing: "west",
+  })),
+  { x: 5.35, z: 3.5, furnitureKey: "group-a-table", facing: "east" },
+  { x: 8.65, z: 3.5, furnitureKey: "group-a-table", facing: "west" },
+  { x: 10.35, z: 7, furnitureKey: "group-b-table", facing: "east" },
+  { x: 13.65, z: 7, furnitureKey: "group-b-table", facing: "west" },
+];
+
 export const teachingV1: LayoutTemplate = {
   schemaVersion: 1,
   templateKey: "teaching-v1",
@@ -40,7 +53,7 @@ export const teachingV1: LayoutTemplate = {
     { key: "group_tables", name: "Mesas de grupo", kind: "group_tables", area: r(3, 0, 15, 10), spawn: { x: 4.5, z: 2 } },
     { key: "lab", name: "Laboratório", kind: "lab", area: r(3, -10, 15, 0), spawn: { x: 4.5, z: -2 } },
   ],
-  obstacles: [...teachingWalls, ...teachingFurniture.map((f) => f.rect)],
+  obstacles: [...teachingWalls, ...teachingFurniture.map((f) => f.rect), ...teachingSeats.map(seatFootprint)],
   workstations: [
     { key: "lesson-board", label: "Quadro da aula", kind: "content", position: { x: -11, z: 2.2 } },
     { key: "group-a", label: "Mesa do grupo A", kind: "info", position: { x: 7, z: 5.6 } },
@@ -59,5 +72,6 @@ export const teachingScene: SceneLayout = {
   layout: teachingV1,
   walls: teachingWalls,
   furniture: teachingFurniture,
+  seats: teachingSeats,
   plants: [[-14.3, 9.3], [14.3, 9.3], [14.3, -9.3], [-14.3, -9.3]],
 };

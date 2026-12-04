@@ -1,10 +1,22 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
 import { Component, type ReactNode } from "react";
 
 import { publicVisitBounds, publicVisitRooms, type VisitRoom } from "@/modules/spaces/imersao-public-visit";
 import { visitAuditoriumKey, visitRoomPolygon } from "@/modules/spaces/imersao-visit-footprint";
 import { sceneMaterials } from "@/scene/tokens";
 
-export const mapUrl = "https://inovap.imersaovirtual.com/";
+const mapUrl = "https://inovap.imersaovirtual.com/";
+
+export function VisitBackLink({ home }: { home: boolean }) {
+  const style = "inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/20 bg-black/45 px-3 text-sm font-semibold hover:bg-black/60 sm:px-4";
+  const arrow = <ArrowLeft aria-hidden="true" className="size-4" />;
+  return home ? (
+    <Link to="/" className={style}>{arrow} Voltar ao início</Link>
+  ) : (
+    <a href={mapUrl} className={style}>{arrow} Voltar ao mapa</a>
+  );
+}
 export function LoadingScene() {
   return <p role="status" className="absolute inset-0 grid place-items-center px-4 text-center text-sm text-muted-foreground">Carregando planta…</p>;
 }

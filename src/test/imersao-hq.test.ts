@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { hqDesks, hqMeetingSeats, hqRooms, imersaoHqV1 } from "@/modules/spaces/imersao-hq-v1";
-import { isBlocked, step } from "@/modules/spaces/navigation";
+import { hqInteriorKeys, imersaoHqRenovatedScene } from "@/modules/spaces/imersao-hq-renovated";
+import { callArrival } from "@/modules/spaces/call-arrival";
+import { WORLD_Z_LIMIT } from "@/modules/presence/position";
+import { isBlocked, roomAt, step } from "@/modules/spaces/navigation";
 import { officeV1 } from "@/modules/spaces/office-v1";
 import { isCallRoomKey } from "@/modules/media/call-policy";
-import { defaultOfficeLayoutKey } from "@/modules/spaces/office-configuration";
-import { arriveAt, selectOfficeLayout } from "@/components/office/layout-state";
+import { defaultOfficeLayoutKey, HQ_WORKSPACE_ID } from "@/modules/spaces/office-configuration";
+import { arriveAt, officeLayoutFor, selectOfficeLayout } from "@/components/office/layout-state";
 import { avatarState } from "@/components/office/avatar-state";
 import { getOfficeState, setOfficeState } from "@/components/office/store";
 
@@ -14,6 +17,49 @@ describe("P1 Sede Empresarial", () => {
     expect(defaultOfficeLayoutKey("455ded5b-c4dd-4794-9761-58f4665b596b")).toBe("office-v1");
     expect(defaultOfficeLayoutKey("Imersão Teste")).toBe("office-v1");
   });
+  it("uses the renovation only in the configured workspace and preserves room identities", () => {
+    const scene = imersaoHqRenovatedScene;
+    expect(officeLayoutFor("imersao-hq-v1", HQ_WORKSPACE_ID).scene).toBe(scene);
+    expect(officeLayoutFor("imersao-hq-v1", "another-workspace").scene.layout).toBe(imersaoHqV1);
+    expect(officeLayoutFor("compact-office-v1", HQ_WORKSPACE_ID).scene.appearance).toBeUndefined();
+    expect(scene.layout.rooms.map(({ key, name, kind }) => ({ key, name, kind }))).toEqual(
+      imersaoHqV1.rooms.map(({ key, name, kind }) => ({ key, name, kind })),
+    );
+    expect(scene.layout.rooms.find(({ key }) => key === "auditorium")?.area.max.z).toBe(52);
+    expect(WORLD_Z_LIMIT).toBeGreaterThanOrEqual(scene.layout.bounds.max.z);
+    expect(new Set(Object.values(hqInteriorKeys)).size).toBe(20);
+  });
+
+  it("keeps desks, station anchors and existing call rooms accessible in the renovation", () => {
+    const { layout, desks } = imersaoHqRenovatedScene;
+    expect(desks?.map(({ key }) => key)).toEqual(hqDesks.map(({ key }) => key));
+    expect(layout.workstations.map(({ key }) => key)).toEqual(imersaoHqV1.workstations.map(({ key }) => key));
+
+    selectOfficeLayout("imersao-hq-v1", HQ_WORKSPACE_ID);
+    try {
+      for (const { key, spawn } of layout.rooms) {
+        expect(arriveAt(spawn), key).toBe(true);
+        expect(getOfficeState().currentRoom).toBe(key);
+      }
+      for (const desk of desks ?? []) {
+        expect(arriveAt(desk.arrival), desk.key).toBe(true);
+        expect(roomAt(layout, desk.arrival)).toBe(desk.sectorKey);
+      }
+      for (const station of layout.workstations) {
+        expect(isBlocked(layout, station.position), station.key).toBe(false);
+      }
+      for (const key of ["meeting", "samuel", "gabriel", "lounge", "booth-1"]) {
+        const point = callArrival(layout, key);
+        expect(point, key).not.toBeNull();
+        expect(point && arriveAt(point), key).toBe(true);
+        expect(getOfficeState().currentRoom).toBe(key === "booth-1" ? "booths" : key);
+      }
+      expect(callArrival(layout, "booth-2")).toBeNull();
+    } finally {
+      selectOfficeLayout("office-v1");
+    }
+  });
+
   it("has exactly 48 visual desks in seven specified sectors", () => {
     expect(hqDesks).toHaveLength(48);
     const counts = Object.fromEntries(["sales", "administrative", "projects", "finance", "support", "research", "legal"].map((key) => [key, hqDesks.filter((d) => d.sectorKey === key).length]));

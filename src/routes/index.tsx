@@ -23,8 +23,8 @@ const environments = [
   {
     title: "Escritório",
     description: "Encontre sua equipe, visite salas e converse no escritório virtual.",
-    image: "/smartplace-escritorio.webp",
-    alt: "Planta 3D do escritório com recepção, área de trabalho e sala de reunião",
+    image: "/smartplace-compacta-renovada.webp",
+    alt: "Planta 3D da Compacta, com recepção, sala de reunião e lounge",
     link: "/organizacoes",
     action: "Entrar no escritório",
   },
@@ -32,7 +32,7 @@ const environments = [
     title: "Ensino",
     description:
       "Acesse suas turmas, participe de aulas ao vivo e consulte materiais e atividades.",
-    image: "/smartplace-campus.webp",
+    image: "/smartplace-campus-renovado.webp",
     alt: "Campus 3D com sala de aula, mesas de grupo e laboratório",
     link: "/ensino",
     action: "Entrar no Ensino",
@@ -75,20 +75,32 @@ function Home() {
               <img
                 src={image}
                 width={960}
-                height={432}
+                height={648}
                 alt={alt}
-                className="order-last h-full min-h-32 w-full bg-card object-cover object-center sm:order-first sm:aspect-[20/9] sm:h-auto sm:min-h-0"
+                className="order-last h-full min-h-32 w-full bg-[#15171b] object-contain object-center sm:order-first sm:aspect-[20/9] sm:h-auto sm:min-h-0"
               />
               <div className="flex flex-col items-start gap-2 p-3.5 sm:gap-2.5 sm:p-5">
                 <h2 className="text-xl leading-tight sm:text-2xl">{name}</h2>
                 <p className="text-xs leading-relaxed text-white/75 sm:text-sm">{detail}</p>
-                <Link
-                  to={link}
-                  className="home-entry mt-auto inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold sm:min-h-11 sm:gap-2 sm:px-4 sm:text-sm"
-                >
-                  {action}
-                  <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0 sm:size-4" />
-                </Link>
+                <div className="mt-auto flex flex-col items-start gap-1 sm:min-h-[5.5rem] sm:gap-1.5">
+                  <Link
+                    to={link}
+                    className="home-entry inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold sm:min-h-11 sm:gap-2 sm:px-4 sm:text-sm"
+                  >
+                    {action}
+                    <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0 sm:size-4" />
+                  </Link>
+                  {link === "/organizacoes" && (
+                    <Link
+                      to="/visita/imersao"
+                      search={{ origem: "smartplace" }}
+                      className="inline-flex min-h-10 items-center gap-1.5 text-xs font-medium text-white/85 underline underline-offset-4 hover:text-white sm:text-sm"
+                    >
+                      Conhecer a Sede Empresarial
+                      <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0" />
+                    </Link>
+                  )}
+                </div>
               </div>
             </article>
           ))}
