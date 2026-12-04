@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowRight, CalendarDays, GraduationCap } from "lucide-react";
+import { ArrowRight, BriefcaseBusiness, CalendarDays, DoorOpen, GraduationCap, Map as MapIcon, Settings2 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { changeLessonStatus, removeClassMemberAndEject } from "@/lib/teaching.functions";
@@ -13,7 +13,7 @@ import { canTransition, lessonStatusLabel, lessonTransitions, selectFeaturedLess
 
 import { CallPanel } from "../office/CallPanel";
 import { LessonMetrics, LiveLesson } from "./LiveLesson";
-import { TeachingCampus } from "./TeachingCampus";
+import { TeachingCampus, TeachingRooms } from "./TeachingCampus";
 
 const btn = "inline-flex items-center justify-center rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-secondary disabled:opacity-50";
 const primary = "inline-flex items-center justify-center rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50";
@@ -28,6 +28,14 @@ interface LessonRow {
   chat_mode: "all" | "teachers" | "off"; groups_active: boolean;
 }
 const lessonFields = "id, class_id, title, description, starts_at, ends_at, status, admission_mode, late_join, live_at, ended_at, chat_mode, groups_active";
+
+const teachingSections = [
+  { id: "map", label: "Mapa", icon: MapIcon },
+  { id: "rooms", label: "Salas", icon: DoorOpen },
+  { id: "classes", label: "Turmas", icon: GraduationCap },
+  { id: "admin", label: "Gestão", icon: Settings2 },
+] as const;
+type TeachingSection = (typeof teachingSections)[number]["id"];
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -115,7 +123,13 @@ function TeachingShell({ ctx, userId, profile, onChangeWorkspace }: {
   const [classId, setClassId] = useState<string | null>(null);
   const [lessonId, setLessonId] = useState<string | null>(null);
   const [viewTz, setViewTz] = useState<string | null>(null);
-  const [showCampus, setShowCampus] = useState(false);
+  const [section, setSection] = useState<TeachingSection>("map");
+  const [mapEnabled, setMapEnabled] = useState(true);
+  const [hasWebGL, setHasWebGL] = useState<boolean | null>(null);
+  const [sceneFailed, setSceneFailed] = useState(false);
+  const showMap = mapEnabled && hasWebGL !== false && !sceneFailed;
+  const activeSection = section === "map" && !showMap ? "rooms" : section;
+  const mapVisible = showMap && (activeSection === "map" || activeSection === "rooms");
 
   const classes = useQuery({
     queryKey: ["classes", ctx.workspaceId],
@@ -155,93 +169,124 @@ function TeachingShell({ ctx, userId, profile, onChangeWorkspace }: {
   });
   const featured = selectFeaturedLesson(studentLessons.data ?? [], Date.now());
   const featuredClass = studentClasses.find((c) => c.id === featured?.class_id);
+  const openFeaturedLesson = () => {
+    if (!featured || !featuredClass) return;
+    setClassId(featuredClass.id);
+    setLessonId(featured.id);
+    setViewTz(null);
+    setSection("classes");
+    if (activeSection === "classes" && lessonId === featured.id) document.getElementById("lesson-h")?.focus();
+  };
 
   return (
-    <div className="min-h-dvh">
-      <header className="border-b border-border">
-        <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
-          <p className="min-w-0 truncate">
-            <span className="font-heading font-semibold">SmartPlace</span>
-            <span className="hidden text-muted-foreground sm:inline"> · Ensino · {ctx.name}</span>
-          </p>
-          <nav aria-label="Atalhos do Ensino" className="flex shrink-0 gap-2">
-            <span className="hidden sm:block">
-              <Link to="/escritorio" className={btn}>Escritório</Link>
-            </span>
-            <button type="button" className={btn} onClick={onChangeWorkspace}>Trocar organização</button>
-          </nav>
+    <div data-map={mapVisible} className="office-shell relative isolate grid h-dvh min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
+      <header className="office-surface relative z-20 mx-2 mt-2 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-2xl px-3 py-1.5 sm:mx-4 sm:mt-3 sm:max-w-[calc(100%-2rem)] sm:px-4">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <Link to="/" aria-label="SmartPlace" className="hidden shrink-0 sm:block">
+            <img src="/smartplace-logo.png" alt="" className="w-26" />
+          </Link>
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base">Ensino</h1>
+            <p className="truncate text-xs text-muted-foreground" title={ctx.name}>{ctx.name}</p>
+          </div>
         </div>
-      </header>
-      <main className="mx-auto grid max-w-6xl gap-4 px-4 py-6">
-        <h1 className="text-3xl">Ensino</h1>
-        {featured && featuredClass && (
-          <StudentNextLesson lesson={featured} cls={featuredClass} onOpen={() => {
-            setClassId(featuredClass.id);
-            setLessonId(featured.id);
-            setViewTz(null);
-            if (lessonId === featured.id) document.getElementById("lesson-h")?.focus();
-          }} />
-        )}
-        {studentClassIds.length > 0 && !featured && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {studentLessons.isPending
-              ? "Buscando a próxima aula…"
-              : studentLessons.isError
-                ? "Não foi possível consultar a próxima aula. Você pode acessar suas turmas abaixo."
-                : "Nenhuma aula aberta, ao vivo ou agendada nas suas turmas."}
-          </p>
-        )}
-
-        {isAdmin && <AdminStructure ctx={ctx} classes={classes.data ?? []} members={members.data ?? []} />}
-
-        <Section title="Minhas turmas">
-          {classes.isPending && <p role="status">Carregando turmas…</p>}
-          {classes.data?.length === 0 && <p className="text-muted-foreground">Nenhuma turma disponível para você.</p>}
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {classes.data?.map((c) => {
-              const r = myRoles.data?.get(c.id);
-              return (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    aria-pressed={classId === c.id}
-                    onClick={() => { setClassId(c.id); setLessonId(null); setViewTz(null); }}
-                    className={`w-full rounded-md border p-3 text-left ${classId === c.id ? "border-primary" : "border-border"}`}
-                  >
-                    <span className="block font-medium">{c.name}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {c.course?.title} · {r === "teacher" ? "Você é professor" : r === "student" ? "Você é aluno" : "Gestão institucional"} · Fuso {c.time_zone}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </Section>
-
-        {cls && (
-          <ClassView
-            key={cls.id}
-            cls={cls}
-            role={myRoles.data?.get(cls.id) ?? null}
-            tz={tz}
-            onTz={setViewTz}
-            lessonId={lessonId}
-            onLesson={setLessonId}
-            members={members.data ?? []}
-            ctx={ctx}
-            userId={userId}
-          />
-        )}
-        <details className="rounded-xl border border-border p-4" onToggle={(event) => setShowCampus(event.currentTarget.open)}>
-          <summary className="cursor-pointer font-heading font-semibold">Explorar campus 3D</summary>
-          {showCampus && (
-            <div className="mt-3">
-              <TeachingCampus displayName={profile.display_name} appearanceKey={profile.appearance_key} avatarConfig={profile.avatar_config} />
-            </div>
+        <nav aria-label="Atalhos do Ensino" className="flex min-w-0 items-center gap-0.5 sm:gap-1">
+          {hasWebGL === true && (
+            <button type="button" aria-pressed={showMap} aria-controls="teaching-map" aria-label="Mapa 3D" title="Mapa 3D" className={`${btn} min-h-10 gap-1.5 px-2 aria-pressed:bg-secondary`} onClick={() => {
+              if (!showMap) setSection("map");
+              setMapEnabled(!showMap);
+              setSceneFailed(false);
+            }}><MapIcon aria-hidden="true" className="size-4" /><span className="hidden sm:inline">Mapa 3D</span></button>
           )}
-        </details>
+          <Link to="/escritorio" aria-label="Escritório" title="Escritório" className={`${btn} min-h-10 gap-1.5 px-2`}><BriefcaseBusiness aria-hidden="true" className="size-4" /><span className="hidden sm:inline">Escritório</span></Link>
+          <button type="button" className={`${btn} min-h-10 px-2`} onClick={onChangeWorkspace}><span className="sm:hidden">Trocar org.</span><span className="hidden sm:inline">Trocar organização</span></button>
+        </nav>
+      </header>
+      <main className="relative min-h-0 min-w-0">
+        <section id="teaching-map" aria-label="Campus 3D" hidden={!mapVisible} className={`absolute inset-x-0 top-0 overflow-hidden ${activeSection === "rooms" ? "bottom-[42%] lg:bottom-0" : "bottom-0"}`}>
+          <TeachingCampus displayName={profile.display_name} appearanceKey={profile.appearance_key} avatarConfig={profile.avatar_config} visible={mapVisible && hasWebGL === true} onWebGL={setHasWebGL} onFailure={setSceneFailed} />
+        </section>
+        {activeSection === "map" && hasWebGL === null && <p role="status" className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">Preparando campus…</p>}
+        {activeSection === "map" && featured && featuredClass && (
+          <button type="button" className="office-surface absolute left-2 top-2 z-10 flex max-w-[calc(100%-9.5rem)] items-center gap-2 rounded-2xl px-3 py-2 text-left text-sm hover:text-primary sm:left-4 sm:top-3" onClick={openFeaturedLesson}>
+            <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-primary" />
+            <span className="min-w-0 truncate">{featured.status === "live" ? "Aula ao vivo" : featured.status === "open" ? "Entrada aberta" : "Próxima aula"} · {featured.title}</span>
+          </button>
+        )}
+        <section aria-label="Salas" hidden={activeSection !== "rooms"} className={`office-surface absolute z-10 min-w-0 overflow-auto rounded-2xl p-3 sm:p-4 ${mapVisible ? "inset-x-2 bottom-2 top-[59%] lg:left-auto lg:right-4 lg:top-16 lg:w-80" : "inset-x-2 bottom-2 top-2 mx-auto max-w-3xl sm:inset-x-4"}`}>
+          <h2 className="mb-2 text-base">Salas do campus</h2>
+          {!showMap && <p role="status" className="mb-3 text-sm text-muted-foreground">{sceneFailed ? "O campus 3D foi interrompido. Use Mapa 3D para tentar novamente." : hasWebGL === false ? "3D indisponível neste navegador. Você pode escolher a sala no Modo direto." : "Modo direto"}</p>}
+          <TeachingRooms onArrival={() => setSection(showMap ? "map" : "rooms")} />
+        </section>
+        {isAdmin && (
+          <div hidden={activeSection !== "admin"} className="absolute inset-0 min-w-0 overflow-auto overscroll-contain px-3 py-3 sm:px-4">
+            <div className="mx-auto max-w-6xl"><AdminStructure ctx={ctx} classes={classes.data ?? []} members={members.data ?? []} /></div>
+          </div>
+        )}
+        <div hidden={activeSection !== "classes"} className="absolute inset-0 min-w-0 overflow-auto overscroll-contain px-3 py-3 sm:px-4">
+          <div className="mx-auto grid max-w-6xl min-w-0 gap-4 wrap-anywhere">
+            {featured && featuredClass && (
+              <StudentNextLesson lesson={featured} cls={featuredClass} onOpen={openFeaturedLesson} />
+            )}
+            {studentClassIds.length > 0 && !featured && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {studentLessons.isPending
+                  ? "Buscando a próxima aula…"
+                  : studentLessons.isError
+                    ? "Não foi possível consultar a próxima aula. Você pode acessar suas turmas abaixo."
+                    : "Nenhuma aula aberta, ao vivo ou agendada nas suas turmas."}
+              </p>
+            )}
+
+            <Section title="Minhas turmas">
+              {classes.isPending && <p role="status">Carregando turmas…</p>}
+              {classes.data?.length === 0 && <p className="text-muted-foreground">Nenhuma turma disponível para você.</p>}
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {classes.data?.map((c) => {
+                  const r = myRoles.data?.get(c.id);
+                  return (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        aria-pressed={classId === c.id}
+                        onClick={() => { setClassId(c.id); setLessonId(null); setViewTz(null); }}
+                        className={`w-full rounded-md border p-3 text-left ${classId === c.id ? "border-primary" : "border-border"}`}
+                      >
+                        <span className="block font-medium">{c.name}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {c.course?.title} · {r === "teacher" ? "Você é professor" : r === "student" ? "Você é aluno" : "Gestão institucional"} · Fuso {c.time_zone}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Section>
+
+            {cls && (
+              <ClassView
+                key={cls.id}
+                cls={cls}
+                role={myRoles.data?.get(cls.id) ?? null}
+                tz={tz}
+                onTz={setViewTz}
+                lessonId={lessonId}
+                onLesson={setLessonId}
+                members={members.data ?? []}
+                ctx={ctx}
+                userId={userId}
+              />
+            )}
+          </div>
+        </div>
       </main>
+      <nav aria-label="Navegação do Ensino" className="office-surface relative z-20 mx-auto mb-2 flex max-w-[calc(100%-1rem)] gap-0.5 rounded-2xl p-1 sm:mb-3 sm:gap-1 sm:p-1.5">
+        {teachingSections.filter(({ id }) => id !== "admin" || isAdmin).map(({ id, label, icon: Icon }) => (
+          <button key={id} type="button" disabled={id === "map" && !showMap} aria-pressed={activeSection === id} className="flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-2.5 py-1.5 text-xs font-medium hover:bg-secondary aria-pressed:bg-primary/15 aria-pressed:text-primary disabled:opacity-45 sm:flex-row sm:gap-2 sm:px-4" onClick={() => setSection(id)}>
+            <Icon aria-hidden="true" className="size-4 shrink-0" />{label}
+          </button>
+        ))}
+      </nav>
     </div>
   );
 }
