@@ -1,14 +1,10 @@
 import { ClientOnly, createFileRoute, Link } from "@tanstack/react-router";
-import { Armchair, ArrowLeft, ArrowRight, DoorOpen, Presentation } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Suspense, lazy, useCallback, useState } from "react";
 
-import { publicVisitHighlights, type VisitRoom } from "@/modules/spaces/imersao-public-visit";
 import { FloorPlan, LoadingScene, mapUrl, SceneBoundary } from "@/components/visit/VisitViewport";
 
 const VisitScene = lazy(() => import("@/components/visit/VisitScene"));
-const roomIcons = { reception: DoorOpen, meeting: Presentation, lounge: Armchair };
-
-
 export const Route = createFileRoute("/visita/imersao")({
   head: () => ({
     meta: [
@@ -20,10 +16,9 @@ export const Route = createFileRoute("/visita/imersao")({
 });
 
 function ImersaoVisit() {
-  const [selected, setSelected] = useState<VisitRoom>(publicVisitHighlights[0]!);
   const [showFloorPlan, setShowFloorPlan] = useState(false);
   const showFallback = useCallback(() => setShowFloorPlan(true), []);
-  const plan = <FloorPlan selected={selected} />;
+  const plan = <FloorPlan selected={null} />;
 
   return (
     <div className="public-visit min-h-dvh">
@@ -45,44 +40,22 @@ function ImersaoVisit() {
             Entrar no escritório <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         </div>
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-5">
-          <section aria-label="Planta do escritório de demonstração" className="relative min-h-64 overflow-hidden rounded-2xl border border-white/15 bg-[#15171b] sm:min-h-96 lg:min-h-[33rem]">
-            {showFloorPlan ? plan : (
-              <ClientOnly fallback={<LoadingScene />}>
-                <div className="absolute inset-0">
-                  <SceneBoundary fallback={plan}>
-                    <Suspense fallback={<LoadingScene />}>
-                      <VisitScene selected={selected} onSelect={(room) => { if (publicVisitHighlights.includes(room)) setSelected(room); }} onContextLost={showFallback} />
-                    </Suspense>
-                  </SceneBoundary>
-                </div>
-              </ClientOnly>
-            )}
-          </section>
-          <div className="space-y-3 sm:space-y-4">
-            <nav aria-label="Ambientes da visita" className="grid grid-cols-3 gap-2 lg:grid-cols-1">
-              {publicVisitHighlights.map((room) => {
-                const Icon = roomIcons[room.key as keyof typeof roomIcons];
-                return (
-                  <button
-                    key={room.key}
-                    type="button"
-                    aria-pressed={room.key === selected.key}
-                    onClick={() => setSelected(room)}
-                    className="flex min-h-15 min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-white/15 bg-card px-1.5 py-2 text-center text-xs font-semibold hover:bg-white/10 aria-pressed:border-primary aria-pressed:bg-primary/10 lg:min-h-14 lg:flex-row lg:justify-start lg:gap-3 lg:px-4 lg:text-left lg:text-sm"
-                  >
-                    <Icon aria-hidden="true" className="size-5 shrink-0" />
-                    {room.name}
-                  </button>
-                );
-              })}
-            </nav>
-            <section role="status" aria-live="polite" className="rounded-xl border border-white/15 bg-card px-4 py-3 sm:px-5 sm:py-4">
-              <h2 className="mb-1 text-lg">{selected.name}</h2>
-              <p className="text-sm leading-relaxed text-muted-foreground">{selected.description}</p>
-            </section>
-          </div>
-        </div>
+        <section
+          aria-label="Planta do escritório de demonstração"
+          className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-white/15 bg-[#15171b] sm:aspect-auto sm:h-[clamp(27rem,66dvh,49rem)]"
+        >
+          {showFloorPlan ? plan : (
+            <ClientOnly fallback={<LoadingScene />}>
+              <div className="absolute inset-0">
+                <SceneBoundary fallback={plan}>
+                  <Suspense fallback={<LoadingScene />}>
+                    <VisitScene onContextLost={showFallback} />
+                  </Suspense>
+                </SceneBoundary>
+              </div>
+            </ClientOnly>
+          )}
+        </section>
       </main>
     </div>
   );

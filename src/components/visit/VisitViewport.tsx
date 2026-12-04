@@ -18,14 +18,14 @@ export function FloorPlan({ selected }: { selected: VisitRoom | null }) {
         role="img"
         aria-label={`Planta da Sede Empresarial ${selected ? "· " + selected.name : ""}`}
         viewBox={`${min.x} ${min.z} ${max.x - min.x} ${max.z - min.z}`}
-        className="h-full max-h-[26rem] w-full"
+        className="h-full min-h-0 w-full"
       >
         {publicVisitRooms.map(({ area, kind, key }) => (
           <polygon
             key={key}
             points={visitRoomPolygon(area, key === visitAuditoriumKey).map(({ x, z }) => `${x},${z}`).join(" ")}
             fill={sceneMaterials.zones[kind as keyof typeof sceneMaterials.zones]}
-            opacity={key === selected?.key ? 1 : 0.55}
+            opacity={!selected || key === selected.key ? 1 : 0.55}
             stroke={key === selected?.key ? "var(--brand-coral)" : "transparent"}
             strokeWidth={1}
           />

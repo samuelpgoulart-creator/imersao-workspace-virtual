@@ -1,10 +1,10 @@
 import { OrbitControls } from "@react-three/drei";
-import { Canvas, type ThreeEvent, useThree } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import { Shape, ShapeGeometry, type OrthographicCamera } from "three";
 
 import type { Rect, Vec2 } from "@/domain/types";
-import { publicHq, publicVisitBounds, publicVisitExtension, publicVisitHighlights, publicVisitRooms, type VisitRoom, type VisitWalk } from "@/modules/spaces/imersao-public-visit";
+import { publicHq, publicVisitBounds, publicVisitExtension, publicVisitRooms, type VisitWalk } from "@/modules/spaces/imersao-public-visit";
 import { visitAuditoriumKey, visitRoomPolygon, visitRoomWalls, type VisitWall } from "@/modules/spaces/imersao-visit-footprint";
 import { sceneMaterials, visitMaterials } from "@/scene/tokens";
 
@@ -12,10 +12,8 @@ import { VisitAvatar } from "./VisitAvatar";
 import { FloorContact, VisitInterior, visitFloorMaterial, visitInterior } from "./VisitInteriors";
 
 type VisitSceneProps = {
-  selected: VisitRoom;
   activeRoom?: string | null;
   walk?: VisitWalk;
-  onSelect: (room: VisitRoom) => void;
   onContextLost: () => void;
 };
 
@@ -34,7 +32,6 @@ const extensionEdges = extensionPolygon.map((from, i) => ({
   to: extensionPolygon[(i + 1) % extensionPolygon.length]!,
   high: false,
 }));
-const entranceRooms = new Set(publicVisitHighlights.map(({ key }) => key));
 
 function Section({ wall, base, height, tone, thickness = 0.22 }: {
   wall: VisitWall;
@@ -66,11 +63,10 @@ function TallWall({ wall, accent }: { wall: VisitWall; accent: string }) {
   );
 }
 
-function Floor({ points, finish, elevation, onClick }: {
+function Floor({ points, finish, elevation }: {
   points: Vec2[];
   finish?: string;
   elevation: number;
-  onClick?: ((event: ThreeEvent<MouseEvent>) => void) | undefined;
 }) {
   const geometry = useMemo(() => {
     const shape = new Shape();
@@ -86,7 +82,7 @@ function Floor({ points, finish, elevation, onClick }: {
   }, [points]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
-    <mesh position-y={elevation} rotation-x={-Math.PI / 2} geometry={geometry} {...(onClick ? { onClick } : {})}>
+    <mesh position-y={elevation} rotation-x={-Math.PI / 2} geometry={geometry}>
       {finish
         ? <primitive attach="material" object={visitFloorMaterial(finish)} />
         : <meshStandardMaterial color={visitMaterials.corridor} roughness={0.88} />}
@@ -112,7 +108,7 @@ function FitView({ onContextLost, walking }: { onContextLost: () => void; walkin
   const { camera, size, gl, invalidate } = useThree();
   useLayoutEffect(() => {
     const orthographic = camera as OrthographicCamera;
-    orthographic.zoom = walking ? Math.min(size.width / 28, size.height / 27) : Math.min(size.width / 114, size.height / 88);
+    orthographic.zoom = walking ? Math.min(size.width / 28, size.height / 27) : Math.min(size.width / 106, size.height / 72);
     orthographic.updateProjectionMatrix();
     invalidate();
   }, [camera, invalidate, size.height, size.width, walking]);
@@ -125,7 +121,7 @@ function FitView({ onContextLost, walking }: { onContextLost: () => void; walkin
   return null;
 }
 
-export default function VisitScene({ selected, activeRoom, onSelect, onContextLost, walk }: VisitSceneProps) {
+export default function VisitScene({ activeRoom, onContextLost, walk }: VisitSceneProps) {
   return (
     <Canvas
       orthographic
@@ -145,14 +141,9 @@ export default function VisitScene({ selected, activeRoom, onSelect, onContextLo
       {roomShells.map(({ room, polygon, walls }) => {
         const variant = visitInterior(room);
         const showWalls = walk ? activeRoom === room.key : room.key !== visitAuditoriumKey;
-        const onClick = !walk && entranceRooms.has(room.key) ? (event: ThreeEvent<MouseEvent>) => {
-          if (event.delta > 4) return;
-          event.stopPropagation();
-          onSelect(room);
-        } : undefined;
         return (
           <group key={room.key}>
-            <Floor points={polygon} finish={variant.finish} elevation={0} onClick={onClick} />
+            <Floor points={polygon} finish={variant.finish} elevation={0} />
             {walls.map((wall, index) => (
               <group key={index}>
                 <Section wall={wall} base={0} height={0.41} tone={variant.accent} />
@@ -164,18 +155,7 @@ export default function VisitScene({ selected, activeRoom, onSelect, onContextLo
           </group>
         );
       })}
-      {walk ? <VisitAvatar walk={walk} /> : (
-        <group position={[selected.spawn.x, 0.052, selected.spawn.z]}>
-          <mesh rotation-x={-Math.PI / 2}>
-            <ringGeometry args={[0.95, 1.53, 40]} />
-            <meshBasicMaterial color={sceneMaterials.highlight} />
-          </mesh>
-          <mesh position-y={0.12}>
-            <sphereGeometry args={[0.53, 12, 8]} />
-            <meshBasicMaterial color={sceneMaterials.monitor} />
-          </mesh>
-        </group>
-      )}
+      {walk && <VisitAvatar walk={walk} />}
     </Canvas>
   );
 }

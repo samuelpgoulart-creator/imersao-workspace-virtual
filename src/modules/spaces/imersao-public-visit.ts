@@ -12,13 +12,7 @@ const names = [
   "Banheiros A", "Banheiros B",
 ];
 
-const descriptions: Record<string, string> = {
-  reception: "É por aqui que começa a visita à Sede Empresarial.",
-  meeting: "Um espaço para apresentar projetos e conversar com parceiros.",
-  lounge: "Um espaço para encontros e conversas informais.",
-};
-
-export type VisitRoom = LayoutTemplate["rooms"][number] & { description: string | undefined };
+export type VisitRoom = LayoutTemplate["rooms"][number];
 
 // Only public labels and geometry are included in this route.
 const rooms: VisitRoom[] = publicHq.areas.map(({ key, area, spawn, kind }, index) => {
@@ -30,7 +24,6 @@ const rooms: VisitRoom[] = publicHq.areas.map(({ key, area, spawn, kind }, index
     kind: kind as VisitRoom["kind"],
     area: auditorium ? visitAuditoriumArea : area,
     spawn: auditorium ? { x: 0, z: 41.25 } : spawn ?? { x: (area.min.x + area.max.x) / 2, z: area.max.z - 1.5 },
-    description: key ? descriptions[key] : undefined,
   };
 });
 
@@ -77,11 +70,7 @@ function safeArrival({ spawn, area }: VisitRoom): Vec2 {
 
 export const publicVisitRooms = rooms.map((room) => ({ ...room, spawn: safeArrival(room) }));
 
-export const publicVisitHighlights = ["reception", "meeting", "lounge"].map(
-  (key) => publicVisitRooms.find((room) => room.key === key)!,
-);
-
-export const visitReception = publicVisitHighlights[0]!;
+export const visitReception = publicVisitRooms.find(({ key }) => key === "reception")!;
 
 export const publicVisitLayout: LayoutTemplate = {
   ...baseLayout,

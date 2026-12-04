@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { compactOfficeScene } from "@/modules/spaces/compact-office-v1";
 import { imersaoHqV1 } from "@/modules/spaces/imersao-hq-v1";
-import { publicHq, publicVisitHighlights, publicVisitLayout, publicVisitRooms, visitReception } from "@/modules/spaces/imersao-public-visit";
+import { publicHq, publicVisitLayout, publicVisitRooms, visitReception } from "@/modules/spaces/imersao-public-visit";
 import { visitAuditoriumArea, visitAuditoriumKey, visitRoomPolygon } from "@/modules/spaces/imersao-visit-footprint";
 import { isBlocked, roomAt, step } from "@/modules/spaces/navigation";
 import { HQ_WORKSPACE_ID, resolveOfficeLayoutKey } from "@/modules/spaces/office-configuration";
@@ -11,7 +11,6 @@ describe("public tour and workspace layout", () => {
   it("keeps every HQ room and expands only the public auditorium", () => {
     expect(publicHq.areas.map(({ area }) => area)).toEqual(imersaoHqV1.rooms.map(({ area }) => area));
     expect(publicHq.areas.filter(({ key }) => key).map(({ key }) => key)).toEqual(["reception", "meeting", "lounge"]);
-    expect(publicVisitHighlights.map(({ name }) => name)).toEqual(["Recepção", "Sala de reunião", "Lounge"]);
     expect(publicVisitRooms).toHaveLength(imersaoHqV1.rooms.length);
     expect(publicVisitRooms.map(({ key, area }) => key === visitAuditoriumKey ? visitAuditoriumArea : area)).toEqual(
       imersaoHqV1.rooms.map(({ area }, index) => index === 17 ? visitAuditoriumArea : area),
